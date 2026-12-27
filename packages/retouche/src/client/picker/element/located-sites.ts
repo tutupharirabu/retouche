@@ -1,5 +1,6 @@
 import type { CodeFile } from "../../code/mapped/mapped-source";
 import { fiberOfNode, ownerName } from "../../fiber/react-fiber";
+import { sourceOfElement, vueName } from "../../vue/vue-tree";
 import { type ElementNaming, useElementName } from "./element-naming";
 
 export interface SiteLocation {
@@ -22,7 +23,8 @@ export function componentOf(element: Element): string | null {
   const sites = located.get(element);
   return sites
     ? sites.componentName
-    : ownerName(fiberOfNode(element)?._debugOwner);
+    : (ownerName(fiberOfNode(element)?._debugOwner) ??
+        vueName(sourceOfElement(element)?.owner));
 }
 
 export function storeSites(element: Element, sites: ElementSites): void {

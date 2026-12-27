@@ -3,6 +3,10 @@ dist
 .DS_Store
 *.log
 .vite
+.nuxt
+.output
+.vitest
+examples/*/package-lock.json
 coverage
 *.tgz
 .tanstack

@@ -9,6 +9,7 @@ import { machineAddresses, rejectOtherMachine } from "../guard/request-guard";
 import { createRouteHandler, type RouteHandler } from "../handler";
 import { appEnvs, type ServerOptions } from "../options";
 import { sendWebResponse, toWebRequest } from "./node-http";
+import { markVueTemplates } from "./vue-templates";
 
 export type { StampOptions } from "../../stamp/stamp-source";
 export type { ServerOptions } from "../options";
@@ -63,6 +64,7 @@ export function retouche(options: ServerOptions = {}): Plugin {
   return {
     apply: "serve",
     configResolved(config) {
+      markVueTemplates(config.plugins);
       const { env, spawnEnv } = appEnvs(
         { ...process.env, ...loadEnv(config.mode, config.envDir, "") },
         {

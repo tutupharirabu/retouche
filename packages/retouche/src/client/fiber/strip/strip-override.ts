@@ -13,6 +13,8 @@ import {
   type WatchedGroup,
 } from "../../../rules/class-groups";
 import { renderUnrecorded } from "../../renders/record/render-recorder";
+import { stripVue } from "../../vue/vue-overrides";
+import { firstElement } from "../../vue/vue-tree";
 import { firstHostNode, isProps } from "../react-fiber";
 import type { OverrideInstance } from "../scan-overrides";
 import { type PropsSwap, swapProps } from "./stripped-props";
@@ -48,6 +50,9 @@ function clientFiber(instance: OverrideInstance): Fiber | null {
 }
 
 export function canStripOverride(instance: OverrideInstance): boolean {
+  if (instance.origin.kind === "vue") {
+    return !instance.origin.instance.isUnmounted;
+  }
   const fiber = clientFiber(instance);
   return fiber !== null && propsRenderer(getLatestFiber(fiber)) !== null;
 }
@@ -105,6 +110,9 @@ function stripAll(strippable: StrippableInstance[]): () => void {
 }
 
 export function stripOverride(instance: OverrideInstance): () => void {
+  if (instance.origin.kind === "vue") {
+    return stripVue(instance.origin.instance, instance.overrides);
+  }
   const fiber = clientFiber(instance);
   return fiber && canStripOverride(instance)
     ? stripAll([{ fiber, instance }])
@@ -112,6 +120,9 @@ export function stripOverride(instance: OverrideInstance): () => void {
 }
 
 function hostNode(instance: OverrideInstance): Element | null {
+  if (instance.origin.kind === "vue") {
+    return firstElement(instance.origin.instance) ?? instance.node;
+  }
   const fiber = clientFiber(instance);
   return (fiber && firstHostNode(getLatestFiber(fiber))) ?? instance.node;
 }
@@ -158,6 +169,16 @@ export function measureBeforeClasses(
   const before = new Map<OverrideInstance, string[] | null>(
     instances.map((instance) => [instance, null] as const)
   );
+  for (const instance of instances) {
+    if (instance.origin.kind === "vue" && canStripOverride(instance)) {
+      const restore = stripOverride(instance);
+      try {
+        before.set(instance, [...(hostNode(instance)?.classList ?? [])]);
+      } finally {
+        restore();
+      }
+    }
+  }
   let pending = instances.flatMap((instance) => {
     const fiber = clientFiber(instance);
     return fiber && canStripOverride(instance) ? [{ fiber, instance }] : [];
