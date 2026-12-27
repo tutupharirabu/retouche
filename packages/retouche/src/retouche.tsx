@@ -15,7 +15,7 @@ function logCrash(error: Error): void {
   console.error("[retouche] The overlay crashed.", error);
 }
 
-interface RetoucheProps extends LayerProps {
+export interface RetoucheProps extends LayerProps {
   anyHost?: boolean;
 }
 

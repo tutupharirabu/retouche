@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import type { VueSite } from "../../source/vue-site";
 import {
   appOwnerOf,
   type CodeSite,
@@ -10,6 +11,12 @@ import {
 import { fiberOfNode, ownerName, type ReactOwner } from "../fiber/react-fiber";
 import type { OverrideInstance } from "../fiber/scan-overrides";
 import { nameInConfig } from "../fiber/watched-component";
+import {
+  sourceOfElement,
+  sourceOfInstance,
+  vueName,
+  type VueSource,
+} from "../vue/vue-tree";
 
 export type SiteState = CodeSite | { kind: "loading" };
 
@@ -34,15 +41,45 @@ async function creationOf(
       () => fiberOfNode(source)?._debugOwner ?? null
     );
   }
-  return source.origin.kind === "client"
-    ? source.origin.fiber
-    : source.origin.info;
+  const { origin } = source;
+  if (origin.kind === "vue") {
+    return null;
+  }
+  return origin.kind === "client" ? origin.fiber : origin.info;
+}
+
+function vueSourceOf(source: OverrideInstance | Element): VueSource | null {
+  if (source instanceof Element) {
+    return sourceOfElement(source);
+  }
+  return source.origin.kind === "vue"
+    ? sourceOfInstance(source.origin.instance)
+    : null;
+}
+
+function vueCodeSite(site: VueSite | null): CodeSite {
+  if (!site) {
+    return MISSING_SITE;
+  }
+  const { column, fileName, line } = site;
+  return {
+    kind: "found",
+    request: { column: column - 1, fileName, line, mappedCode: null },
+  };
 }
 
 export async function locateSites(
   source: OverrideInstance | Element,
   components: readonly string[]
 ): Promise<InstanceSites> {
+  const vue = vueSourceOf(source);
+  if (vue) {
+    return {
+      callSite: vueCodeSite(vue.callSite),
+      component: vueCodeSite(vue.component),
+      componentName: nameInConfig(vueName(vue.owner), components),
+    };
+  }
   const creation = await creationOf(source, components);
   const node = source instanceof Element ? source : source.node;
   const [callSite, component] = await Promise.all([

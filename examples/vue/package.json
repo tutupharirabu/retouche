@@ -1,0 +1,20 @@
+{
+  "name": "retouche-example-vue",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "tailwind-merge": "^3.7.3",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "retouche-dev": "file:../../packages/retouche/retouche.tgz",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.3.0"
+  }
+}

@@ -62,7 +62,7 @@ const RUNTIME_GLOBALS = [
 
 export default defineConfig({
   extends: [core, react, tanstack, antiSlop],
-  ignorePatterns: ["**/routeTree.gen.ts"],
+  ignorePatterns: ["**/routeTree.gen.ts", "examples/**"],
   options: { typeAware: true },
   overrides: [
     {

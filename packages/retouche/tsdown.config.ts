@@ -20,6 +20,7 @@ const LIBRARY: UserConfig = {
     "next-config": "src/server/adapters/next-config.ts",
     theme: "src/theme.ts",
     vite: "src/server/adapters/vite.ts",
+    vue: "src/vue/retouche-vue.tsx",
   },
   format: "esm",
   platform: "neutral",

@@ -8,6 +8,8 @@ import {
 } from "../../rules/find-overrides";
 import { creationFrame } from "../code/element-source";
 import { readSheetGroups } from "../stylesheets/sheet-groups";
+import { scanVue } from "../vue/vue-overrides";
+import type { VueInstance } from "../vue/vue-tree";
 import { overrideLabels } from "./call-sites";
 import { entryOfInstance } from "./instance-identity";
 import {
@@ -30,7 +32,8 @@ import { watchedComponent } from "./watched-component";
 
 export type InstanceOrigin =
   | { fiber: Fiber; kind: "client" }
-  | { info: ComponentInfo; kind: "server" };
+  | { info: ComponentInfo; kind: "server" }
+  | { instance: VueInstance; kind: "vue" };
 
 export interface OverrideInstance {
   component: string;
@@ -247,5 +250,8 @@ function rootFibers(): Fiber[] {
 }
 
 export function scanOverrides(options: ScanOptions): OverrideInstance[] {
-  return rootFibers().flatMap((root) => scanFiberTree(root, options));
+  return [
+    ...rootFibers().flatMap((root) => scanFiberTree(root, options)),
+    ...scanVue(options),
+  ];
 }
