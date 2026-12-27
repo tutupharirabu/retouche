@@ -9,8 +9,6 @@ dist
 examples/*/package-lock.json
 coverage
 *.tgz
-.tanstack
-apps/site/public
 .env
 .env.*
 .npmrc
