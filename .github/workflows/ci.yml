@@ -23,10 +23,6 @@ jobs:
         with:
           node-version: 24
       - run: bun install --frozen-lockfile
-      - name: Build the package, whose types the site resolves through dist, then the site
-        run: bun run build:site
-        env:
-          SITE_URL: https://retouche.dev
       - run: bun run check
       - run: bun run typecheck
       - run: bun run test

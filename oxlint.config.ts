@@ -2,7 +2,6 @@ import { defineConfig } from "oxlint";
 import antiSlop from "ultracite/oxlint/anti-slop";
 import core from "ultracite/oxlint/core";
 import react from "ultracite/oxlint/react";
-import tanstack from "ultracite/oxlint/tanstack";
 import vitest from "ultracite/oxlint/vitest";
 
 const HOVER_THROUGH_TARGET =
@@ -35,16 +34,11 @@ const PURE_FILES = [
 const TEST_FILES = ["**/*.test.ts", "**/*.test.tsx"];
 const FIXTURE_FILES = [...TEST_FILES, "**/testing/**", "**/__tests__/**"];
 
-const PACKAGE_MOTION = {
-  group: ["motion", "motion/*", "framer-motion"],
-  message: "Only the site uses Motion: the overlay animates with CSS.",
-};
-
 function restrictedImports(
   patterns: { group: string[]; message: string }[],
   paths = [REACT_19_IMPORTS, REACT_19_2_IMPORTS]
 ): ["error", object] {
-  return ["error", { paths, patterns: [PACKAGE_MOTION, ...patterns] }];
+  return ["error", { paths, patterns }];
 }
 
 const NODE_IMPORTS = ["node:*"];
@@ -61,8 +55,8 @@ const RUNTIME_GLOBALS = [
 ];
 
 export default defineConfig({
-  extends: [core, react, tanstack, antiSlop],
-  ignorePatterns: ["**/routeTree.gen.ts", "examples/**"],
+  extends: [core, react, antiSlop],
+  ignorePatterns: ["examples/**"],
   options: { typeAware: true },
   overrides: [
     {
@@ -197,6 +191,7 @@ export default defineConfig({
     "react/no-unknown-property": "error",
     "react/require-render-return": "error",
     "require-unicode-regexp": "off",
+    "sort-keys": "off",
     "typescript/ban-ts-comment": [
       "error",
       { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true },
