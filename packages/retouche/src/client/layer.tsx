@@ -16,8 +16,6 @@ import { PickToggle } from "./picker/pick-toggle";
 import { PickerOverlay } from "./picker/picker-overlay";
 import { ReleaseTag } from "./release/release-tag";
 import { useNewerRelease } from "./release/use-newer-release";
-import { drawFlashes } from "./renders/flashes/draw-flashes";
-import { RendersFooter } from "./renders/footer/renders-footer";
 import { type DevRouteState, useDevRoute } from "./route/use-dev-route";
 import { OverlayRoot } from "./shell/portal/overlay-root";
 import { ShadowPortal } from "./shell/portal/shadow-portal";
@@ -29,13 +27,12 @@ import { PANEL_STYLES } from "./styles/panel-styles";
 import { PICKER_STYLES } from "./styles/picker-styles";
 import { SURFACE_STYLES } from "./styles/surface-styles";
 import { REDUCED_MOTION_STYLES, TOKEN_STYLES } from "./styles/tokens";
-import { DotsToggle, PinToggle } from "./surface/dock-controls";
+import { DotsToggle, PanelFoot } from "./surface/dock-controls";
 import { DockedSurface } from "./surface/docked-surface";
 import { findingsFace } from "./surface/findings-face";
 import type { GripProps } from "./surface/gestures/use-snap-drag";
 import { Toolbar } from "./surface/toolbar";
 import { type Dock, useDock } from "./surface/use-dock";
-import { ThemeToggle } from "./theme/theme-toggle";
 import { type ThemeChoice, useTheme } from "./theme/use-theme";
 import { useLayerConfig } from "./use-layer-config";
 import { layerKeys } from "./use-layer-keys";
@@ -207,7 +204,7 @@ function LayerLenses({ state }: { state: LayerState }) {
   );
 }
 
-function LayerRenders({
+function LayerFoot({
   dock,
   state,
   theme,
@@ -217,22 +214,13 @@ function LayerRenders({
   theme: ThemeChoice;
 }) {
   return (
-    <RendersFooter
-      areShown={state.areRendersShown}
-      end={
-        <>
-          {state.layerConfig.config && (
-            <DotsToggle
-              areShown={state.areDotsShown}
-              onToggle={state.toggleDots}
-            />
-          )}
-          <ThemeToggle {...theme} />
-        </>
-      }
-      onInspect={state.navigation.inspectElement}
-      onToggle={state.toggleRenders}
-      start={<PinToggle isPinned={dock.isPinned} onToggle={dock.togglePin} />}
+    <PanelFoot
+      areDotsShown={state.areDotsShown}
+      hasConfig={Boolean(state.layerConfig.config)}
+      isPinned={dock.isPinned}
+      onToggleDots={state.toggleDots}
+      onTogglePin={dock.togglePin}
+      theme={theme}
     />
   );
 }
@@ -340,7 +328,7 @@ function LayerSurface({
         <LayerPanel
           foot={
             navigation.isVoice ? null : (
-              <LayerRenders dock={dock} state={state} theme={theme} />
+              <LayerFoot dock={dock} state={state} theme={theme} />
             )
           }
           handles={handles}
@@ -381,9 +369,6 @@ export default function Layer(props: LayerProps) {
   return (
     <ShadowPortal styles={STYLES}>
       <OverlayRoot keys={layerKeys(state)} theme={theme.theme}>
-        {state.areRendersShown && (
-          <div aria-hidden="true" className="dt-flashes" ref={drawFlashes} />
-        )}
         <PageLayer
           areDotsShown={state.areDotsShown}
           corners={isOpen ? state.shownCorners : state.corners}

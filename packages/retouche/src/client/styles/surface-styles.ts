@@ -206,7 +206,6 @@ ${HOVER_CAPABLE} {
   .dt-surface[data-state="panel"][data-edge="top"] { border-radius: 0 0 var(--rt-radius-surface) var(--rt-radius-surface); }
   .dt-surface[data-resizing="true"] * { cursor: grabbing; }
   .dt-panel { width: 100cqw; height: ${SHEET_HEIGHT}; }
-  .dt-surface .dt-renders { max-height: 30%; }
   .dt-surface[data-edge="bottom"] .dt-panel { padding-bottom: env(safe-area-inset-bottom, 0px); }
   .dt-surface[data-edge="bottom"] .dt-head { margin-top: 12px; }
   .dt-surface[data-edge="bottom"] .dt-sheet-handle { top: 0; }

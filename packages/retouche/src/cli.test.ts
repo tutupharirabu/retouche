@@ -20,7 +20,7 @@ describe("retouche prompt", () => {
     const run = runPrompt();
 
     expect(run.status).toBe(0);
-    expect(run.stdout).toContain("npm install -D retouche-dev@latest");
+    expect(run.stdout).toContain("npm install -D retouche-vue@latest");
     expect(run.stdout).not.toContain(".tgz");
     expect(run.stdout).not.toContain("{{RETOUCHE_PACKAGE}}");
   });

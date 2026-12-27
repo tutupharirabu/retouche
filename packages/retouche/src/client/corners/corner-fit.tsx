@@ -163,7 +163,7 @@ export function CornerFit({
   route: DevRouteState;
   sites: InstanceSites;
 }) {
-  const finding = cornerFindingOf(element, components);
+  const finding = cornerFindingOf(element);
   return finding ? (
     <CornerFitBody
       components={components}

@@ -1,4 +1,4 @@
-import "../../instrument";
+import "../testing/instrument";
 import { setTimeout as delay } from "node:timers/promises";
 
 import {

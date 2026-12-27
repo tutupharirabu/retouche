@@ -1,4 +1,4 @@
-import "../instrument";
+import "./testing/instrument";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";

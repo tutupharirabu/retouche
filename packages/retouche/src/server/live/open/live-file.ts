@@ -113,7 +113,7 @@ export function parseLiveFile(text: string): RouteOutcome<OpenedFile> {
   }
   if (known.data.version !== liveFileSchema.shape.version.value) {
     return failure(
-      `It was made by another version of Retouche (format ${known.data.version}). Update retouche-dev here to the version the page runs.`,
+      `It was made by another version of Retouche (format ${known.data.version}). Update retouche-vue here to the version the page runs.`,
       400
     );
   }

@@ -1,4 +1,4 @@
-import "../../../instrument";
+import "../../testing/instrument";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

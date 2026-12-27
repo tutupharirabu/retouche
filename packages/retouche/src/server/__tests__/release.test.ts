@@ -77,6 +77,12 @@ describe("telling the overlay a newer Retouche is out", () => {
     await expect(updateOffered()).resolves.toBeNull();
   });
 
+  it("offers nothing while npm has not published the package yet", async () => {
+    npmAnswers(() => new HttpResponse(null, { status: 404 }));
+
+    await expect(updateOffered()).resolves.toBeNull();
+  });
+
   it("asks npm once for every page that loads within the hour", async () => {
     const npmCalls = npmLatest(`${major + 1}.0.0`);
     const handler = createRouteHandler({}, {});

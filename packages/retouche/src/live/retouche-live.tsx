@@ -1,5 +1,3 @@
-"use client";
-
 import { lazy, Suspense, useSyncExternalStore } from "react";
 
 import { OverlayBoundary } from "../client/shell/portal/overlay-boundary";

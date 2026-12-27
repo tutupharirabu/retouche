@@ -2,7 +2,6 @@ import { findOverrides, type Override } from "../../rules/find-overrides";
 import type { CallProps } from "../../rules/props/prop-readings";
 import type { OverrideInstance, ScanOptions } from "../fiber/scan-overrides";
 import { swapProps } from "../fiber/strip/stripped-props";
-import { watchedComponent } from "../fiber/watched-component";
 import { readSheetGroups } from "../stylesheets/sheet-groups";
 import {
   firstElement,
@@ -66,12 +65,15 @@ export function scanVue({
   }
   const sheetGroups = readSheetGroups();
   return instances.flatMap((instance): OverrideInstance[] => {
-    const component = watchedComponent(vueName(instance), components);
+    const named = vueName(instance);
+    const component =
+      named !== null && components.includes(named) ? named : null;
     const { ctx: writer } = writtenVNode(instance);
+    const writerName = vueName(writer);
     if (
       component === null ||
       !writer ||
-      watchedComponent(vueName(writer), components) !== null
+      (writerName !== null && components.includes(writerName))
     ) {
       return [];
     }

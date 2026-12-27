@@ -1,4 +1,4 @@
-import "../../../instrument";
+import "../../testing/instrument";
 import { cleanup, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 

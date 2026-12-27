@@ -1,4 +1,3 @@
-import { FLASH_MS } from "../renders/flashes/flash-boxes";
 import { HOVER_CAPABLE } from "./tokens";
 
 const CASCADE_SLOTS = 8;
@@ -104,7 +103,7 @@ export const PANEL_STYLES = `
 }
 .dt-lenses ~ .dt-body { --pad-top: 12px; }
 @supports (animation-timeline: scroll()) {
-  :is(.dt-body, .dt-rendered, .dt-voice-dock-tray) {
+  :is(.dt-body, .dt-voice-dock-tray) {
     --edge: 24px;
     --ramp: transparent, rgb(0 0 0 / 16%) calc(var(--edge) * .25), rgb(0 0 0 / 50%) calc(var(--edge) * .5), rgb(0 0 0 / 84%) calc(var(--edge) * .75), #000 var(--edge);
     mask:
@@ -115,7 +114,6 @@ export const PANEL_STYLES = `
     animation-timeline: scroll(self), scroll(self);
     animation-range: 0 var(--edge), calc(100% - var(--edge)) 100%;
   }
-  .dt-rendered { --edge: 16px; }
   .dt-body::before, .dt-body::after {
     content: ""; position: sticky; z-index: 1; flex: none; height: var(--edge); margin-inline: -12px;
     opacity: 0; pointer-events: none; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
@@ -185,82 +183,26 @@ ${CASCADE_ORDER}
 .dt-row-change mark { background: none; color: inherit; }
 .dt-row-change mark[data-change="removed"] { color: var(--rt-text-faint); }
 
-.dt-renders { display: flex; flex: none; flex-direction: column; max-height: 45%; padding: 4px 6px 6px; }
-/* Review's foot comes back with its tab, the way the dock comes with Session's. */
-.dt-renders[data-arriving] { animation: rt-fade 200ms var(--rt-ease) backwards; }
-.dt-renders-bar { display: grid; flex: none; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
-.dt-renders-start { display: flex; align-items: center; }
-.dt-renders-end { display: flex; justify-self: end; align-items: center; gap: 2px; }
-.dt-renders-toggle, .dt-renders-more {
-  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 10px; border-radius: var(--rt-pill);
-  color: var(--rt-text-muted); font-size: 12px; font-weight: 500; line-height: 16px;
-  transition: color 160ms var(--rt-ease);
-}
-.dt-renders-toggle { gap: 0; isolation: isolate; }
-.dt-renders-toggle::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
-  background: var(--rt-tab); box-shadow: var(--rt-tab-raise); opacity: 0; transition: opacity 160ms var(--rt-ease);
-}
-.dt-renders-toggle[aria-pressed="true"] { color: var(--rt-flash-ink); }
-.dt-renders-toggle[aria-pressed="true"]::before { opacity: 1; }
-.dt-renders-slot {
-  display: inline-grid; grid-template-columns: 1fr; overflow: hidden;
-  transition: grid-template-columns 240ms var(--rt-ease), opacity 200ms var(--rt-ease) 40ms, filter 200ms var(--rt-ease) 40ms;
-}
-.dt-renders-slot[data-shown="false"] {
-  grid-template-columns: 0fr; opacity: 0; filter: blur(2px);
-  transition-duration: 180ms, 120ms, 120ms; transition-delay: 0s; transition-timing-function: var(--rt-ease-exit);
-}
-.dt-renders-slot > * { min-width: 0; white-space: nowrap; }
-.dt-renders-toggle .dt-renders-slot > *::before { content: ""; display: inline-block; width: 6px; }
-.dt-renders-seen { font-weight: 550; font-variant-numeric: tabular-nums; letter-spacing: 0; }
-.dt-renders-more { gap: 4px; padding: 0 6px 0 10px; font-variant-numeric: tabular-nums; }
-.dt-renders-more svg { transition: rotate 200ms var(--rt-ease), scale 120ms var(--rt-ease); }
-.dt-renders-more[aria-expanded="true"] svg { rotate: 180deg; }
-.dt-renders button:focus-visible { outline-offset: -2px; }
-.dt-rendered-reveal {
-  display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; margin-bottom: 4px; overflow: hidden;
-  transition: max-height 260ms var(--rt-ease), margin-bottom 260ms var(--rt-ease), opacity 200ms var(--rt-ease);
-}
-.dt-rendered-reveal[data-shown="false"] {
-  margin-bottom: 0; opacity: 0;
-  transition-duration: 200ms, 200ms, 160ms; transition-timing-function: var(--rt-ease-exit);
-}
-.dt-rendered {
-  display: grid; flex: 0 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain;
-  scrollbar-width: thin; scrollbar-color: var(--rt-border) transparent;
-}
-.dt-rendered-row {
-  display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; padding: 0 10px 0 8px;
-  border-radius: var(--rt-radius-row); font-size: 12px; line-height: 16px; text-align: left;
-}
-.dt-rendered-row:active:not(:disabled) { background: var(--rt-bg-pressed); }
-.dt-rendered-row:active > * { scale: none; }
-.dt-rendered-row:disabled { opacity: 1; color: var(--rt-text-faint); cursor: default; }
-.dt-rendered-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dt-rendered-note { flex: none; color: var(--rt-text-faint); }
-.dt-rendered-count { flex: none; margin-left: auto; color: var(--rt-text-muted); font-variant-numeric: tabular-nums; }
-.dt-rendered-count[data-latest="true"] { animation: dt-rendered-tick ${FLASH_MS}ms linear; }
-@keyframes dt-rendered-tick { from { color: var(--rt-flash-ink); } }
-.dt-rendered-empty {
-  display: flex; flex: none; align-items: center; margin: 0; padding: 0 8px; overflow: hidden;
-  color: var(--rt-text-muted); font-size: 12px; line-height: 16px; white-space: nowrap;
-}
+.dt-foot { display: flex; flex: none; flex-direction: column; padding: 4px 6px 6px; }
+/* The foot comes back with the panel, the way the dock comes with Session's. */
+.dt-foot[data-arriving] { animation: rt-fade 200ms var(--rt-ease) backwards; }
+.dt-foot-bar { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 6px; }
+.dt-foot-start { display: flex; align-items: center; }
+.dt-foot-end { display: flex; justify-self: end; align-items: center; gap: 2px; }
+.dt-foot button:focus-visible { outline-offset: -2px; }
 
 .dt-issues { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .dt-issues code { color: var(--rt-error-ink); }
 ${HOVER_CAPABLE} {
   .dt-tab:not([aria-pressed="true"]):hover { color: var(--rt-text); }
   .dt-lens:not([aria-pressed="true"]):hover { background: var(--rt-bg-hover); color: var(--rt-text); }
-  .dt-renders-more:hover, .dt-renders-toggle[aria-pressed="false"]:hover { color: var(--rt-text); }
-  .dt-rendered-row:not(:disabled):hover { background: var(--rt-bg-hover); }
   .dt-row:hover { background: var(--rt-bg-hover); }
   .dt-back:hover, .dt-crumb-trail:has(.dt-back:hover) .dt-title { color: var(--rt-text); }
 }
 @media (pointer: coarse) {
   .dt-row { min-height: 44px; }
   .dt-lens { height: 36px; padding: 0 12px; }
-  :is(.dt-tab, .dt-renders-toggle, .dt-renders-more)::after { content: ""; position: absolute; inset: -8px 0; }
+  .dt-tab::after { content: ""; position: absolute; inset: -8px 0; }
 }
 @media (forced-colors: active) {
   .dt-row-change mark[data-change] { color: CanvasText; }

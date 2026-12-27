@@ -26,7 +26,7 @@ const manifestSchema = z.object({
   exports: z.record(
     z.string(),
     z.union([
-      // "./package.json", which is no module, and the loader, which nobody imports by type.
+      // "./package.json", which is no module.
       z.string().transform(() => null),
       z.object({ default: z.string(), types: z.string() }),
     ])
@@ -80,7 +80,7 @@ function liveProblems(installed: string): string[] {
   const dist = join(installed, "dist");
   return [...chunksFrom(dist, "live.js")]
     .filter((file) => readFileSync(join(dist, file), "utf-8").includes("bippy"))
-    .map((file) => `retouche-dev/live reaches bippy, in ${file}`);
+    .map((file) => `retouche-vue/live reaches bippy, in ${file}`);
 }
 
 function checkInstalled(app: string): string[] {

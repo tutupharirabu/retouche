@@ -1,6 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { forwardRef, memo } from "react";
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { compileConfig } from "../../rules/find-overrides";
 import { scanOverrides } from "./scan-overrides";
@@ -58,55 +58,5 @@ describe("components memo gives a wrapper of their own", () => {
   it("trusts one the design system composes itself", () => {
     render(<FieldGroup />);
     expect(scanOverrides(wrapped)).toStrictEqual([]);
-  });
-});
-
-function Heading2({ className }: { className?: string }) {
-  return <h2 className={className}>Plans</h2>;
-}
-function Heading22({ className }: { className?: string }) {
-  return <h3 className={className}>Usage</h3>;
-}
-const namesWatching = (components: string[]) =>
-  scanOverrides({ components, config: compileConfig({ components }) }).map(
-    ({ component }) => component
-  );
-
-function servedByBun() {
-  const script = document.createElement("script");
-  script.src = "/_bun/client/index.js";
-  script.type = "text/plain";
-  document.head.append(script);
-  onTestFinished(() => {
-    script.remove();
-  });
-}
-
-describe("components Bun renames in its bundle", () => {
-  const page = (
-    <main>
-      <Heading2 className="text-lg" />
-      <Heading22 className="text-lg" />
-    </main>
-  );
-
-  it("reports them under the name the config watches", () => {
-    servedByBun();
-    render(page);
-    expect(namesWatching(["Heading"])).toStrictEqual(["Heading", "Heading"]);
-  });
-
-  it("tells a component whose own name ends in a digit from its neighbour", () => {
-    servedByBun();
-    render(page);
-    expect(namesWatching(["Heading", "Heading2"])).toStrictEqual([
-      "Heading2",
-      "Heading2",
-    ]);
-  });
-
-  it("matches exact names only on a page Bun does not serve", () => {
-    render(page);
-    expect(namesWatching(["Heading"])).toStrictEqual([]);
   });
 });

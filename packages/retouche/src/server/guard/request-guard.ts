@@ -22,7 +22,7 @@ function hostnameOf(request: Request): string | null {
   }
 }
 
-// `.example.com` is Vite's form for a domain and its subdomains, `*.example.com` Next's for its subdomains.
+// `.example.com` matches a domain and its subdomains; `*.example.com` matches its subdomains only.
 function allowsHost(allowed: string, hostname: string): boolean {
   if (allowed.startsWith("*.")) {
     return hostname.endsWith(allowed.slice(1));

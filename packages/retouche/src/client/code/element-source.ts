@@ -24,7 +24,6 @@ import {
   writtenFiber,
   writtenPlace,
 } from "../fiber/react-fiber";
-import { watchedComponent } from "../fiber/watched-component";
 import type { SourceRequest } from "../route/dev-route";
 import { mappedCode } from "./mapped/mapped-source";
 import { debugStackOf, elementWrittenBy, serverFrameOf } from "./server-frame";
@@ -313,8 +312,9 @@ function ownsPart(options: {
   writer: ReactOwner;
 }): boolean {
   const { components, part, writer } = options;
+  const named = ownerName(writer);
   return (
-    watchedComponent(ownerName(writer), components) !== null ||
+    (named !== null && components.includes(named)) ||
     wrapsDirectly(writer, part)
   );
 }

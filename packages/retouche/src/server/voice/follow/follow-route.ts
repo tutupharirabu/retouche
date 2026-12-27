@@ -31,7 +31,7 @@ interface FollowContext {
 export function retoucheCli(root: string): string | null {
   try {
     const manifest = createRequire(join(root, "package.json")).resolve(
-      "retouche-dev/package.json"
+      "retouche-vue/package.json"
     );
     const cli = join(dirname(manifest), "dist", "cli.js");
     return existsSync(cli) ? cli : null;

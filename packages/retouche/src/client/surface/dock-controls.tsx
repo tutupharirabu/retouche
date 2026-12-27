@@ -1,4 +1,7 @@
+import { presence } from "../motion/presence";
 import { DotsIcon, PinIcon } from "../shell/icons";
+import { ThemeToggle } from "../theme/theme-toggle";
+import type { ThemeChoice } from "../theme/use-theme";
 
 export function DotsToggle({
   areShown,
@@ -39,5 +42,37 @@ export function PinToggle({
     >
       <PinIcon />
     </button>
+  );
+}
+
+export function PanelFoot({
+  areDotsShown,
+  hasConfig,
+  isPinned,
+  onToggleDots,
+  onTogglePin,
+  theme,
+}: {
+  areDotsShown: boolean;
+  hasConfig: boolean;
+  isPinned: boolean;
+  onToggleDots: () => void;
+  onTogglePin: () => void;
+  theme: ThemeChoice;
+}) {
+  return (
+    <footer className="dt-foot" ref={presence}>
+      <div className="dt-foot-bar">
+        <div className="dt-foot-start">
+          <PinToggle isPinned={isPinned} onToggle={onTogglePin} />
+        </div>
+        <div className="dt-foot-end">
+          {hasConfig && (
+            <DotsToggle areShown={areDotsShown} onToggle={onToggleDots} />
+          )}
+          <ThemeToggle {...theme} />
+        </div>
+      </div>
+    </footer>
   );
 }

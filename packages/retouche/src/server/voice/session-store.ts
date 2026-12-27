@@ -132,8 +132,7 @@ async function sessionsIn(base: string): Promise<VoiceSession[]> {
 export const NO_FOLDER =
   "Retouche found no home folder to keep voice sessions in: set HOME or XDG_DATA_HOME, then restart the dev server.";
 
-// Reads from disk each time: a second dev server on the project, or a reloaded
-// Next.js route, writes the same files.
+// Reads from disk each time: a second dev server on the project writes the same files.
 export class SessionFiles implements SessionStore {
   readonly #serialize = createKeyedQueue();
   readonly #baseFolder: () => string | null;

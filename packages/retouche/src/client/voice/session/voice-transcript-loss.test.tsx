@@ -1,4 +1,4 @@
-import "../../../instrument";
+import "../../testing/instrument";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 

@@ -1,4 +1,4 @@
-import "../../../instrument";
+import "../../testing/instrument";
 import {
   cleanup,
   fireEvent,
@@ -18,7 +18,7 @@ import {
 } from "../../testing/layer-page";
 
 const WITH_ALLOW = [
-  'import { defineConfig } from "retouche-dev/config";',
+  'import { defineConfig } from "retouche-vue/config";',
   "",
   "export default defineConfig({",
   '  components: ["Text"],',
@@ -29,7 +29,7 @@ const WITH_ALLOW = [
 ].join("\n");
 
 const WITHOUT_ALLOW = [
-  'import { defineConfig } from "retouche-dev/config";',
+  'import { defineConfig } from "retouche-vue/config";',
   "",
   "export default defineConfig({",
   '  components: ["Text"],',
