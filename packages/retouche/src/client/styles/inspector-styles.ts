@@ -92,7 +92,6 @@ export const INSPECTOR_STYLES = `${MEASURED_STYLES}${SOURCE_STYLES}
 .dt-inspector-head h2:focus { outline: none; }
 .dt-section { display: flex; flex-direction: column; gap: 8px; }
 .dt-section-title { margin: 0 2px; color: var(--rt-text-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
-.dt-render-facts { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 3px 0; list-style: none; }
 .dt-trace { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .dt-trace-step { --head-h: 26px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px 10px; min-width: 0; }
 .dt-trace .dt-section-title { margin: 0 0 0 2px; line-height: var(--head-h); white-space: nowrap; }

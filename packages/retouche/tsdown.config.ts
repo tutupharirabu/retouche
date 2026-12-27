@@ -8,19 +8,12 @@ const LIBRARY: UserConfig = {
   deps: { neverBundle: ["react-dom", "vite", /^node:/] },
   dts: true,
   entry: {
-    bun: "src/server/adapters/bun.ts",
     cli: "src/cli.ts",
     config: "src/rules/define-config.ts",
-    "hand-arrow": "src/hand-arrow.ts",
-    index: "src/retouche.tsx",
-    instrument: "src/instrument.ts",
+    index: "src/vue/retouche-vue.tsx",
     live: "src/live/retouche-live.tsx",
     "live-route": "src/server/live/route/live-route.ts",
-    next: "src/server/adapters/next.ts",
-    "next-config": "src/server/adapters/next-config.ts",
-    theme: "src/theme.ts",
     vite: "src/server/adapters/vite.ts",
-    vue: "src/vue/retouche-vue.tsx",
   },
   format: "esm",
   platform: "neutral",
@@ -46,13 +39,4 @@ const LIBRARY: UserConfig = {
   },
 };
 
-// CommonJS: Turbopack loads a loader with `require`, which Node 20.9 refuses for an ES module.
-const STAMP_LOADER: UserConfig = {
-  clean: false,
-  dts: false,
-  entry: { "stamp-loader": "src/stamp/stamp-loader.ts" },
-  format: "cjs",
-  platform: "node",
-};
-
-export default defineConfig([LIBRARY, STAMP_LOADER]);
+export default defineConfig(LIBRARY);

@@ -135,7 +135,7 @@ writeFileSync(
 describe("a page starting an agent that stops at once", () => {
   it("is told why the agent stopped", async () => {
     const root = mkdtempSync(join(sandbox, "failing-"));
-    const installed = join(root, "node_modules", "retouche-dev");
+    const installed = join(root, "node_modules", "retouche-vue");
     mkdirSync(join(installed, "dist"), { recursive: true });
     writeFileSync(join(installed, "package.json"), "{}");
     writeFileSync(join(installed, "dist", "cli.js"), FAILING_CLI);

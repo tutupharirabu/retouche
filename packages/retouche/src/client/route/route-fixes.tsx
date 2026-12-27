@@ -7,9 +7,8 @@ export type BrokenRoute = Exclude<RouteProbe, { kind: "ready" }>;
 export const ROUTE_FIXES: Record<BrokenRoute["kind"], ReactNode> = {
   missing: (
     <>
-      Add <code>retouche()</code> to your Vite plugins, the{" "}
-      <code>retouche-dev/next</code> route or <code>retoucheRoutes()</code> from{" "}
-      <code>retouche-dev/bun</code>, then restart the dev server.
+      Add <code>retouche()</code> from <code>retouche-vue/vite</code> to your
+      Vite plugins, then restart the dev server.
     </>
   ),
   outdated: "Restart the dev server: it runs another version of Retouche.",

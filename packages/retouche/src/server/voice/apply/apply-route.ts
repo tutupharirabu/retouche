@@ -166,7 +166,7 @@ async function startApply(
   const cli = retoucheCli(context.root);
   if (cli === null) {
     return failure(
-      "Edit mode needs the retouche-dev CLI: install the package.",
+      "Edit mode needs the retouche-vue CLI: install the package.",
       500
     );
   }

@@ -1,13 +1,12 @@
 "use no memo";
 
-import "../../instrument";
-import { cleanup, render, screen } from "@testing-library/react";
+import "../testing/instrument";
+import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { compileConfig } from "../../rules/find-overrides";
-import { recordRenders } from "../renders/record/render-recorder";
 import { scanOverrides } from "./scan-overrides";
 
 const SAFE_KEYS = new Set(["$$typeof", "then"]);
@@ -75,20 +74,6 @@ describe("a page handed Next's dev searchParams promise", () => {
     const found = scanOverrides(options).map(({ component }) => component);
 
     expect(found).toStrictEqual(["Button"]);
-    expect(probes).toStrictEqual([]);
-  });
-
-  it("records a new promise without reading its params", () => {
-    const probes: string[] = [];
-    const stopRecording = recordRenders();
-    const { rerender } = render(
-      <Page label="a" searchParams={watchedPromise(probes)} />
-    );
-
-    rerender(<Page label="b" searchParams={watchedPromise(probes)} />);
-    stopRecording();
-
-    expect(screen.getByText("Save")).toBeDefined();
     expect(probes).toStrictEqual([]);
   });
 });

@@ -10,7 +10,6 @@ import {
 } from "../code/element-source";
 import { fiberOfNode, ownerName, type ReactOwner } from "../fiber/react-fiber";
 import type { OverrideInstance } from "../fiber/scan-overrides";
-import { nameInConfig } from "../fiber/watched-component";
 import {
   sourceOfElement,
   sourceOfInstance,
@@ -77,7 +76,7 @@ export async function locateSites(
     return {
       callSite: vueCodeSite(vue.callSite),
       component: vueCodeSite(vue.component),
-      componentName: nameInConfig(vueName(vue.owner), components),
+      componentName: vueName(vue.owner),
     };
   }
   const creation = await creationOf(source, components);
@@ -91,7 +90,7 @@ export async function locateSites(
   return {
     callSite,
     component,
-    componentName: nameInConfig(ownerName(creation), components),
+    componentName: ownerName(creation),
   };
 }
 

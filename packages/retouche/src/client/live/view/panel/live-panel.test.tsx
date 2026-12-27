@@ -72,7 +72,7 @@ describe("sending to a coding agent", () => {
     fireEvent.click(within(tray).getByRole("button", { name: CONNECT_NAME }));
 
     expect(listenCommand()).toBe(
-      "npx retouche-dev listen http://localhost:3000"
+      "npx retouche-vue listen http://localhost:3000"
     );
     expect(within(tray).getByText(listenCommand())).toBeTruthy();
     expect(live.actions.connect).toHaveBeenCalledExactlyOnceWith("K7QM");
@@ -140,7 +140,7 @@ describe("a connection that did not work or was lost", () => {
       expect.stringContaining("Chrome"),
       expect.stringContaining("Safari"),
     ]);
-    expect(within(tray).getByText("npx retouche-dev open <file>")).toBeTruthy();
+    expect(within(tray).getByText("npx retouche-vue open <file>")).toBeTruthy();
     await act(async () => {
       fireEvent.click(
         within(tray).getByRole("button", { name: DOWNLOAD_NAME })

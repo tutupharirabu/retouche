@@ -93,7 +93,7 @@ describe("pairing a page with the machine running the dev server", () => {
     expect(response.status).toBe(200);
   });
 
-  it("hands the token to a subdomain of a name written the way Next.js writes it", async () => {
+  it("hands the token to a subdomain of a wildcard hostname", async () => {
     const custom = createRouteHandler(
       { allowedHosts: ["*.billing.test"], root: sandbox },
       {}

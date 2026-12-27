@@ -1,4 +1,4 @@
-import "../../../instrument";
+import "../../testing/instrument";
 import {
   act,
   cleanup,

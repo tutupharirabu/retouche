@@ -12,7 +12,6 @@ import {
   WATCHED_GROUPS,
   type WatchedGroup,
 } from "../../../rules/class-groups";
-import { renderUnrecorded } from "../../renders/record/render-recorder";
 import { stripVue } from "../../vue/vue-overrides";
 import { firstElement } from "../../vue/vue-tree";
 import { firstHostNode, isProps } from "../react-fiber";
@@ -75,13 +74,11 @@ interface StrippableInstance {
 
 // Each overrideProps call copies memoizedProps: two calls in one flush drop the first.
 function applyProps(patches: PropsPatch[]): void {
-  renderUnrecorded(() => {
-    flushSync(() => {
-      for (const { fiber, props } of patches) {
-        const latest = getLatestFiber(fiber);
-        propsRenderer(latest)?.overrideProps?.(latest, [], props);
-      }
-    });
+  flushSync(() => {
+    for (const { fiber, props } of patches) {
+      const latest = getLatestFiber(fiber);
+      propsRenderer(latest)?.overrideProps?.(latest, [], props);
+    }
   });
 }
 

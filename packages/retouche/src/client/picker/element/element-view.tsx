@@ -5,7 +5,6 @@ import { useInstanceSites } from "../../inspector/use-instance-sites";
 import { presence } from "../../motion/presence";
 import { elementTag } from "../../panel/element-names";
 import type { DevRouteState } from "../../route/use-dev-route";
-import { ElementRenders } from "./element-renders";
 import { ElementTypography, rendersText } from "./element-typography";
 import { useComponentName } from "./located-sites";
 
@@ -31,7 +30,6 @@ export function ElementView({
         {owner !== null && <span className="dt-chip">{tag}</span>}
       </header>
       {!isCornerOnly && <ElementTypography element={element} />}
-      <ElementRenders element={element} />
       <CornerFit
         components={components}
         element={element}

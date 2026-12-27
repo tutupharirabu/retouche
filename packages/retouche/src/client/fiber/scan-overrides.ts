@@ -28,7 +28,6 @@ import {
   type ReactOwner,
   writtenPlace,
 } from "./react-fiber";
-import { watchedComponent } from "./watched-component";
 
 export type InstanceOrigin =
   | { fiber: Fiber; kind: "client" }
@@ -84,11 +83,14 @@ function isWatched(
   owner: ReactOwner | null | undefined,
   { components }: ScanContext
 ): boolean {
-  return watchedComponent(ownerName(owner), components) !== null;
+  const named = ownerName(owner);
+  return named !== null && components.includes(named);
 }
 
 function clientInstance(fiber: Fiber, context: ScanContext): Scanned | null {
-  const component = watchedComponent(componentName(fiber), context.components);
+  const named = componentName(fiber);
+  const component =
+    named !== null && context.components.includes(named) ? named : null;
   if (component === null || isWatched(creatorOf(fiber), context)) {
     return null;
   }
@@ -119,7 +121,9 @@ function serverInstance(
   if (!info || isFiber(info) || !(hostFiber.stateNode instanceof Element)) {
     return null;
   }
-  const component = watchedComponent(ownerName(info), context.components);
+  const named = ownerName(info);
+  const component =
+    named !== null && context.components.includes(named) ? named : null;
   if (
     component === null ||
     isWatched(info.owner, context) ||

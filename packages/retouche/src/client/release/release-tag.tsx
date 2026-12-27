@@ -2,7 +2,7 @@ import { RETOUCHE_PACKAGE, RETOUCHE_VERSION } from "../../protocol";
 import { PromptButton } from "../shell/prompt-button";
 
 const RELEASE_NOTES_URL =
-  "https://github.com/damien-schneider/retouche/releases/tag/v";
+  "https://github.com/tutupharirabu/retouche/releases/tag/v";
 
 function updatePrompt(update: string): string {
   return [

@@ -71,7 +71,7 @@ const SUBDOMAINS_PREFIX = /^\*\./u;
 function allowedHostname(entry: string): string {
   const host = `http://${entry.replace(URL_SCHEME, "")}`;
   const hostname = URL.canParse(host) ? new URL(host).hostname : null;
-  // A lone `*` or Next's `**.` would be taken, then match no page.
+  // A lone `*` or `**.` would be taken, then match no page.
   if (
     hostname === null ||
     hostname.replace(SUBDOMAINS_PREFIX, "").includes("*")
@@ -135,7 +135,7 @@ interface RouteEnvs {
 
 const ENV_FILE_NAME = /^\s*(?:export\s+)?(?<name>[\w.-]+)(?:\s*=|:\s)/gmu;
 
-// A Python virtual environment is often a folder named `.env`, which Vite and Next.js skip too.
+// A Python virtual environment is often a folder named `.env`, which Vite skips too.
 function isEnvFile(path: string): boolean {
   const stats = statSync(path, { throwIfNoEntry: false });
   return stats !== undefined && !stats.isDirectory();
@@ -187,11 +187,6 @@ export function appEnvs(
     (name) => fromFiles.has(name) && !name.startsWith(OWN_PREFIX)
   );
   return { env, spawnEnv };
-}
-
-export function appEnvFolders(options: ServerOptions): string[] {
-  const root = resolve(presentValue(options.root) ?? process.cwd());
-  return [...new Set([process.cwd(), root])];
 }
 
 export function resolveServerOptions(

@@ -4,7 +4,6 @@ import type { OverrideInstance } from "../fiber/scan-overrides";
 import { canStripOverride } from "../fiber/strip/strip-override";
 import { presence } from "../motion/presence";
 import { componentTag } from "../panel/element-names";
-import { ElementRenders } from "../picker/element/element-renders";
 import type { DevRouteState } from "../route/use-dev-route";
 import { InfoTip } from "../shell/info-tip";
 import type { OverrideFacts } from "./agent-prompts";
@@ -15,18 +14,11 @@ import { useInstanceSites } from "./use-instance-sites";
 import { useOverrideChanges } from "./use-override-changes";
 
 // Where Hold to compare would sit, a tip says why it is missing and how to get it.
-function MeasureTip({ instance }: { instance: OverrideInstance }) {
+function MeasureTip() {
   const tipId = useId();
   return (
     <InfoTip about="measuring" id={tipId}>
-      {instance.origin.kind === "server" ? (
-        "Server Component: its own values cannot be measured in the browser."
-      ) : (
-        <>
-          Import <code>retouche-dev/instrument</code> before React to measure
-          the component’s own values.
-        </>
-      )}
+      This component’s own values cannot be measured in the browser.
     </InfoTip>
   );
 }
@@ -104,7 +96,7 @@ export function Inspector({
           isMeasurable ? (
             <HoldToCompare instance={instance} onHoldChange={onHoldChange} />
           ) : (
-            <MeasureTip instance={instance} />
+            <MeasureTip />
           )
         }
         component={instance.component}
@@ -112,9 +104,6 @@ export function Inspector({
         renders={renders}
       />
       <PropertyDiff changes={changes} measurement={measurement} />
-      {instance.node instanceof Element && (
-        <ElementRenders element={instance.node} />
-      )}
       <CodeSection
         facts={facts}
         isHolding={isHolding}

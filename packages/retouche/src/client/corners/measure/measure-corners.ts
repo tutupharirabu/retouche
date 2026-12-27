@@ -2,7 +2,6 @@ import {
   allowsCorners,
   type CompiledConfig,
 } from "../../../rules/find-overrides";
-import { nameInConfig } from "../../fiber/watched-component";
 import { componentOf } from "../../picker/element/located-sites";
 import { paintScan } from "./corner-paint";
 import { type MeasuredCorner, measuredCornerOf } from "./measured-corner";
@@ -12,23 +11,17 @@ export interface CornerFinding extends MeasuredCorner {
   container: string | null;
 }
 
-function named(
-  corner: MeasuredCorner,
-  components: readonly string[]
-): CornerFinding {
+function named(corner: MeasuredCorner): CornerFinding {
   return {
     ...corner,
-    component: nameInConfig(componentOf(corner.element), components),
-    container: nameInConfig(componentOf(corner.outer), components),
+    component: componentOf(corner.element),
+    container: componentOf(corner.outer),
   };
 }
 
-export function cornerFindingOf(
-  element: Element,
-  components: readonly string[]
-): CornerFinding | null {
+export function cornerFindingOf(element: Element): CornerFinding | null {
   const corner = measuredCornerOf(element);
-  return corner && named(corner, components);
+  return corner && named(corner);
 }
 
 export function measureCorners(config: CompiledConfig): CornerFinding[] {
@@ -38,7 +31,7 @@ export function measureCorners(config: CompiledConfig): CornerFinding[] {
     if (!corner) {
       return [];
     }
-    const finding = named(corner, config.componentNames);
+    const finding = named(corner);
     return allowsCorners(config, finding.component) ? [] : [finding];
   });
 }

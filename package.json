@@ -2,23 +2,19 @@
   "name": "retouche-workspace",
   "private": true,
   "workspaces": [
-    "packages/*",
-    "apps/*"
+    "packages/*"
   ],
   "type": "module",
   "scripts": {
-    "build": "bun run --filter retouche-dev build",
+    "build": "bun run --filter retouche-vue build",
     "check": "oxlint && oxfmt --check && bun scripts/check-repo.ts",
     "check:package": "bun scripts/check-package.ts",
-    "dev": "bun run build && bun scripts/server-print.ts && bun run --parallel dev:package dev:site",
-    "dev:package": "bun run --cwd packages/retouche dev",
-    "dev:site": "cd apps/site && node --watch-path=../../node_modules/.cache/retouche-server-print --watch-preserve-output node_modules/vite/bin/vite.js dev",
+    "dev": "bun run --cwd packages/retouche dev",
     "fix": "oxlint --fix && oxfmt",
     "pack": "bun run --cwd packages/retouche pack",
     "prompt": "bun run --cwd packages/retouche pack > /dev/null && node packages/retouche/dist/cli.js prompt --local",
-    "test": "bun run --filter retouche-dev test",
-    "typecheck": "tsc --noEmit --checkers 2 && bun run --sequential --filter '*' typecheck",
-    "build:site": "bun run build && bun run --filter site build"
+    "test": "bun run --filter retouche-vue test",
+    "typecheck": "tsc --noEmit --checkers 2 && bun run --sequential --filter '*' typecheck"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",

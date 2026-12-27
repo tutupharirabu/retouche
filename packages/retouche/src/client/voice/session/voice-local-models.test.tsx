@@ -1,4 +1,4 @@
-import "../../../instrument";
+import "../../testing/instrument";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ListedTranscriber } from "../../../protocol";

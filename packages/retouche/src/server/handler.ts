@@ -16,13 +16,10 @@ import {
 import { errorResponse, jsonResponse, outcomeResponse } from "./json-response";
 import { createReleaseCheck } from "./newer-release";
 import {
-  appEnvFolders,
-  appEnvs,
   type ResolvedServerOptions,
   type RouteEnv,
   type RouteOptions,
   resolveServerOptions,
-  type ServerOptions,
 } from "./options";
 import { type ProjectRoots, resolveProjectRoots } from "./source/project-roots";
 import { readSourceFile } from "./source/source-file";
@@ -207,33 +204,5 @@ export function createRouteHandler(
       const reason = error instanceof Error ? error.message : String(error);
       return errorResponse(`Retouche route failed: ${reason}`, 500);
     }
-  };
-}
-
-function processRouteHandler(options: ServerOptions): RouteHandler {
-  const files = { folders: appEnvFolders(options), mode: "development" };
-  const { env, spawnEnv } = appEnvs(process.env, files, options);
-  return createRouteHandler(options, env, spawnEnv);
-}
-
-// Next and Bun build the route on its first request, too late to stop startup, so the overlay has to hear why.
-function unreadableOptionsResponse(reason: string): Response {
-  console.error(reason);
-  return errorResponse(reason, 500);
-}
-
-export function createProcessRouteHandler(
-  options: ServerOptions = {}
-): RouteHandler {
-  let handler: RouteHandler | null = null;
-  return async (request) => {
-    try {
-      handler ??= processRouteHandler(options);
-    } catch (error) {
-      return unreadableOptionsResponse(
-        error instanceof Error ? error.message : String(error)
-      );
-    }
-    return await handler(request);
   };
 }

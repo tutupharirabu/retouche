@@ -4,16 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { version } from "../../../package.json";
 import {
@@ -22,10 +13,8 @@ import {
   ROUTE_BASE,
   statusSchema,
 } from "../../protocol";
-import { createRoute } from "../adapters/next";
 import { createRouteHandler } from "../handler";
 import type { RouteEnv, ServerOptions } from "../options";
-import { VOICE_STATUS, writeFakeAgent } from "../voice/__tests__/voice-fixture";
 import { PAIR_TOKEN } from "./route-pairing";
 
 const ORIGIN = "http://localhost:3000";
@@ -50,10 +39,6 @@ beforeAll(() => {
     join(sandbox, "src", "Hero.tsx"),
     'export const Hero = () => (\n  <Text className="text-lg">Hi</Text>\n);\n'
   );
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
 });
 
 afterAll(() => {
@@ -126,17 +111,17 @@ describe("dev hostnames besides localhost", () => {
     await expect(statusOn("http://app.test:5173", env)).resolves.toBe(200);
   });
 
-  it("answers the subdomains of a name written the way Vite and Next.js write them", async () => {
-    const options = { allowedHosts: [".vite.test", "*.next.test"] };
+  it("answers the subdomains of a name written as a Vite or wildcard hostname", async () => {
+    const options = { allowedHosts: [".vite.test", "*.shop.test"] };
 
     await expect(statusOn("http://vite.test", {}, options)).resolves.toBe(200);
     await expect(statusOn("http://a.vite.test", {}, options)).resolves.toBe(
       200
     );
-    await expect(statusOn("http://a.next.test", {}, options)).resolves.toBe(
+    await expect(statusOn("http://a.shop.test", {}, options)).resolves.toBe(
       200
     );
-    await expect(statusOn("http://next.test", {}, options)).resolves.toBe(403);
+    await expect(statusOn("http://shop.test", {}, options)).resolves.toBe(403);
     await expect(statusOn("http://avite.test", {}, options)).resolves.toBe(403);
   });
 
@@ -286,115 +271,5 @@ describe("voice options", () => {
         {}
       )
     ).toThrow(Error);
-  });
-});
-
-function stubRouteData(): void {
-  vi.stubEnv("RETOUCHE_ACP_REGISTRY", "off");
-  vi.stubEnv("XDG_DATA_HOME", join(sandbox, "data"));
-}
-
-describe("Next route", () => {
-  const route = createRoute({ root: sandbox });
-
-  beforeEach(stubRouteData);
-
-  it("answers with an empty 404 outside next dev", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const response = await route.GET(routeRequest("/status"));
-    expect(response.status).toBe(404);
-    await expect(response.text()).resolves.toBe("");
-  });
-
-  it("serves the route under next dev", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    const response = await route.GET(routeRequest("/status"));
-    expect(response.status).toBe(200);
-  });
-
-  it("tells the overlay why it can't start on options it can't read", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("RETOUCHE_EDITOR", "code");
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    const misconfigured = createRoute({ root: sandbox });
-
-    const response = await misconfigured.GET(routeRequest("/status"));
-    logged.mockRestore();
-
-    expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toStrictEqual({
-      error:
-        'Retouche cannot open code in "code": set RETOUCHE_EDITOR to cursor, vscode, webstorm, windsurf, zed.',
-    });
-  });
-});
-
-describe("Next route requests", () => {
-  const route = createRoute({ root: sandbox });
-
-  beforeEach(stubRouteData);
-
-  it("accepts posted voice requests under next dev", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    const response = await route.POST(
-      routeRequest("/voice/session", {
-        body: JSON.stringify({
-          kind: "create",
-          language: "en-US",
-          origin: ORIGIN,
-          startedAt: 1,
-        }),
-        method: "POST",
-      })
-    );
-    expect(response.status).toBe(200);
-  });
-
-  it("refuses posted bodies over the size limit under next dev", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    const response = await route.POST(
-      routeRequest("/voice/session", {
-        body: " ".repeat(26 * 1024 * 1024),
-        method: "POST",
-      })
-    );
-    expect(response.status).toBe(413);
-  });
-});
-
-describe("Next route environment", () => {
-  beforeEach(stubRouteData);
-
-  it("keeps RETOUCHE_ variables next dev loaded from .env.local and hands no other to a spawned agent", async () => {
-    const project = mkdtempSync(join(tmpdir(), "retouche-next-env-"));
-    writeFileSync(
-      join(project, ".env.local"),
-      "DATABASE_URL=postgres://secret\nRETOUCHE_EDITOR=zed\n"
-    );
-    const fake = writeFakeAgent(project, "claude", { stdout: [] });
-    const missing = join(project, "missing-agent");
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("XDG_CONFIG_HOME", project);
-    vi.stubEnv("RETOUCHE_CLAUDE_PATH", fake.path);
-    vi.stubEnv("RETOUCHE_CODEX_PATH", missing);
-    vi.stubEnv("RETOUCHE_MASTRACODE_PATH", missing);
-    vi.stubEnv("RETOUCHE_OMP_PATH", missing);
-    vi.stubEnv("DATABASE_URL", "postgres://secret");
-    vi.stubEnv("RETOUCHE_EDITOR", "zed");
-
-    const response = await createRoute({ root: project }).GET(
-      routeRequest(VOICE_STATUS)
-    );
-    const { editor } = statusSchema.parse(await response.json());
-
-    expect(editor).toBe("zed");
-    // The status may answer before a slow machine has started the agent.
-    await vi.waitFor(() => {
-      expect(fake.calls()).not.toStrictEqual([]);
-    }, 10_000);
-    const [call] = fake.calls();
-    rmSync(project, { force: true, recursive: true });
-    expect(call?.env).toContain("PATH");
-    expect(call?.env).not.toContain("DATABASE_URL");
   });
 });
