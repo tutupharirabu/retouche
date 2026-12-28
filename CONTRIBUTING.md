@@ -44,26 +44,26 @@ The repository follows gitflow.
 | Branch | Starts from | Merges into | Holds |
 | --- | --- | --- | --- |
 | `main` |  |  | What was released, each release tagged `vX.Y.Z` |
-| `develop` | `main` |  | Finished work waiting for the next release |
-| `feature/<name>` | `develop` | `develop` | One change: a feature, a fix, docs |
-| `release/<version>` | `develop` | `main`, then `develop` | The version bump and last fixes before a release |
-| `hotfix/<version>` | `main` | `main`, then `develop` | An urgent fix to what was released |
+| `development` | `main` |  | Finished work waiting for the next release |
+| `feature/<name>` | `development` | `development` | One change: a feature, a fix, docs |
+| `release/<version>` | `development` | `main`, then `development` | The version bump and last fixes before a release |
+| `hotfix/<version>` | `main` | `main`, then `development` | An urgent fix to what was released |
 
 Start a change:
 
 ```bash
-git switch develop
+git switch development
 git pull
 git switch -c feature/<name>
 ```
 
-To release, open `release/<version>` from `develop`, set the version in `packages/tiksara/package.json`, and open a pull request to `main`. Once it is merged, tag the merge commit `v<version>`, then open a pull request from the release branch to `develop`. A hotfix ends the same way.
+To release, open `release/<version>` from `development`, set the version in `packages/tiksara/package.json`, and open a pull request to `main`. Once it is merged, tag the merge commit `v<version>`, then open a pull request from the release branch to `development`. A hotfix ends the same way.
 
 ## Pull requests
 
-Open pull requests against `develop`; only `release/*` and `hotfix/*` branches go to `main`. Merge them with a merge commit, so `main` and `develop` keep a shared history.
+Open pull requests against `development`; only `release/*` and `hotfix/*` branches go to `main`. Merge them with a merge commit, so `main` and `development` keep a shared history.
 
-`main` and `develop` are protected: changes go through a pull request, and it merges once the `verify` and `windows` checks pass. Force pushes to either and deleting them are blocked.
+`main` and `development` are protected: changes go through a pull request, and it merges once the `verify` and `windows` checks pass. Force pushes to either and deleting them are blocked.
 
 CI runs `bun run check:package` on Node 20.9, the oldest version the package supports. It does not run the examples.
 
