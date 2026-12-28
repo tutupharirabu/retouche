@@ -37,9 +37,33 @@ npm keeps the tarball it installed. After another `bun run pack`, delete `node_m
 | `bun run check` | Lint with oxlint, check formatting with oxfmt, then check folder sizes, file names and the package manifest |
 | `bun run fix` | Apply oxlint fixes, then format with oxfmt |
 
+## Branches
+
+The repository follows gitflow.
+
+| Branch | Starts from | Merges into | Holds |
+| --- | --- | --- | --- |
+| `main` |  |  | What was released, each release tagged `vX.Y.Z` |
+| `develop` | `main` |  | Finished work waiting for the next release |
+| `feature/<name>` | `develop` | `develop` | One change: a feature, a fix, docs |
+| `release/<version>` | `develop` | `main`, then `develop` | The version bump and last fixes before a release |
+| `hotfix/<version>` | `main` | `main`, then `develop` | An urgent fix to what was released |
+
+Start a change:
+
+```bash
+git switch develop
+git pull
+git switch -c feature/<name>
+```
+
+To release, open `release/<version>` from `develop`, set the version in `packages/tiksara/package.json`, and open a pull request to `main`. Once it is merged, tag the merge commit `v<version>`, then open a pull request from the release branch to `develop`. A hotfix ends the same way.
+
 ## Pull requests
 
-`main` is protected: changes go through a pull request, and it merges once the `verify` and `windows` checks pass. Force pushes to `main` and deleting it are blocked.
+Open pull requests against `develop`; only `release/*` and `hotfix/*` branches go to `main`. Merge them with a merge commit, so `main` and `develop` keep a shared history.
+
+`main` and `develop` are protected: changes go through a pull request, and it merges once the `verify` and `windows` checks pass. Force pushes to either and deleting them are blocked.
 
 CI runs `bun run check:package` on Node 20.9, the oldest version the package supports. It does not run the examples.
 
