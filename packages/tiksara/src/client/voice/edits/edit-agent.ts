@@ -1,3 +1,4 @@
+import { computed, type ComputedRef } from "vue";
 import { z } from "zod";
 
 import {
@@ -43,27 +44,28 @@ function onComputer(agent: ListedAgent): boolean {
   return agent.kind !== "endpoint";
 }
 
-export function useEditAgent(listed: ListedAgent[]): EditAgent {
-  const [stored, setStored] = useStoredPreference(EDIT_PREFERENCES);
-  const agents = listed.filter(onComputer);
-  const chosen =
-    agents.find(({ id }) => id === stored.agent) ??
-    agents.find(canEdit) ??
-    agents[0] ??
-    null;
-  const choices = chosen === null ? {} : (stored.settings[chosen.id] ?? {});
-  return {
-    agents,
-    choices,
-    choose: (agent) => {
-      setStored((current) => ({ ...current, agent }));
-    },
-    chosen,
-    setChoices: (agent, next) => {
-      setStored((current) => ({
-        ...current,
-        settings: { ...current.settings, [agent]: next },
-      }));
-    },
+export function useEditAgent(
+  listed: () => ListedAgent[]
+): ComputedRef<EditAgent> {
+  const stored = useStoredPreference(EDIT_PREFERENCES);
+  const choose = (agent: string) => {
+    stored.value = { ...stored.value, agent };
   };
+  const setChoices = (agent: string, choices: AgentChoices) => {
+    stored.value = {
+      ...stored.value,
+      settings: { ...stored.value.settings, [agent]: choices },
+    };
+  };
+  return computed(() => {
+    const agents = listed().filter(onComputer);
+    const chosen =
+      agents.find(({ id }) => id === stored.value.agent) ??
+      agents.find(canEdit) ??
+      agents[0] ??
+      null;
+    const choices =
+      chosen === null ? {} : (stored.value.settings[chosen.id] ?? {});
+    return { agents, choices, choose, chosen, setChoices };
+  });
 }

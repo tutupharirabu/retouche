@@ -1,11 +1,3 @@
-import "../../../../testing/instrument";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -23,12 +15,20 @@ import type {
   DevRouteState,
   RefreshRoute,
 } from "../../../../route/use-dev-route";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "../../../../testing/dom";
 import { captureClipboard } from "../../../../testing/layer-page";
 import {
   openOptions,
   pickedLabel,
   pickOption,
 } from "../../../../testing/select-field";
+import { view } from "../../../../view/view";
 import { listening } from "../../../session/testing/voice-browser";
 import {
   readyRoute,
@@ -143,35 +143,40 @@ const BINARY_ONLY = catalogAgent("goose", {
   url: "https://example.com/goose",
 });
 
-function VoicePlace({ state }: { state: DevRouteState }) {
-  const voice = useVoice({
-    components: [],
-    isOffered: true,
-    isShown: true,
-    refreshRoute: vi.fn<RefreshRoute>(),
-    route: state,
-  });
-  return <VoiceHarness voice={voice} />;
-}
+const VoicePlace = view<{ state: DevRouteState }>(
+  "VoicePlace",
+  { state: null },
+  (props) => {
+    const refreshRoute = vi.fn<RefreshRoute>();
+    const voice = useVoice(() => ({
+      components: [],
+      isOffered: true,
+      isShown: true,
+      refreshRoute,
+      route: props.state,
+    }));
+    return () => <VoiceHarness voice={voice.value} />;
+  }
+);
 
 async function showPlace(
   agents: ListedAgent[],
   catalog: CatalogAgent[] = []
 ): Promise<void> {
-  render(<VoicePlace state={readyRoute(agents, [], catalog)} />);
+  render(() => <VoicePlace state={readyRoute(agents, [], catalog)} />);
   await wait(50);
-  fireEvent.click(
+  await fireEvent.click(
     screen.getByRole("button", { name: new RegExp(`^${AGENT_NAME}`, "u") })
   );
   await wait(50);
 }
 
 async function recordAndStop(sentence: string): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: START_NAME }));
+  await fireEvent.click(screen.getByRole("button", { name: START_NAME }));
   await wait(50);
   listening().conclude(sentence);
   await wait(1500);
-  fireEvent.click(screen.getByRole("button", { name: STOP_NAME }));
+  await fireEvent.click(screen.getByRole("button", { name: STOP_NAME }));
   await wait(3000);
 }
 
@@ -186,13 +191,13 @@ function sentSettings(): AgentChoices[] {
 }
 
 // The effort sits under the model list, in the same popup.
-function effortSlider(): HTMLInputElement {
-  openOptions("Model");
+async function effortSlider(): Promise<HTMLInputElement> {
+  await openOptions("Model");
   return screen.getByRole<HTMLInputElement>("slider", { name: "Effort" });
 }
 
-function pickEffort(levels: string[], level: string): void {
-  fireEvent.change(effortSlider(), {
+async function pickEffort(levels: string[], level: string): Promise<void> {
+  await fireEvent.change(await effortSlider(), {
     target: { value: String(levels.indexOf(level)) },
   });
 }
@@ -202,7 +207,7 @@ describe("an agent that offers settings", () => {
     await showPlace([CLAUDE, CODEX]);
 
     expect(pickedLabel("Model")).toBe("SonnetLow");
-    const list = openOptions("Model");
+    const list = await openOptions("Model");
     expect(within(list).getByRole("option", { name: "Sonnet" })).toBeTruthy();
     expect(
       within(list).getByRole("option", {
@@ -243,7 +248,7 @@ describe("picking another model", () => {
     await pickOption("Model", "Opus");
     await wait(50);
 
-    const effort = effortSlider();
+    const effort = await effortSlider();
     expect(effort.disabled).toBeFalsy();
     expect(effort.max).toBe("2");
   });
@@ -264,7 +269,8 @@ describe("picking another model", () => {
       screen.getByRole<HTMLButtonElement>("combobox", { name: "Model" })
         .disabled
     ).toBeFalsy();
-    expect(effortSlider().disabled).toBeTruthy();
+    const slider = await effortSlider();
+    expect(slider.disabled).toBeTruthy();
   });
 });
 
@@ -294,7 +300,7 @@ describe("running with the chosen settings", () => {
     await showPlace([CLAUDE, CODEX]);
     await pickOption("Model", "Opus");
     await wait(50);
-    pickEffort(["Low", "High", "Max"], "Max");
+    await pickEffort(["Low", "High", "Max"], "Max");
     await recordAndStop("the title is too small");
 
     expect(sentSettings().at(-1)).toStrictEqual({
@@ -310,8 +316,8 @@ describe("running with the chosen settings", () => {
     await pickOption("Speed", "Fast");
     await pickOption(AGENT_SELECT_NAME, "Claude Code");
     await wait(50);
-    pickEffort(["Low", "High"], "High");
-    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    await pickEffort(["Low", "High"], "High");
+    await fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
     await wait(50);
     await pickOption(AGENT_SELECT_NAME, "Codex");
     await wait(50);
@@ -373,7 +379,7 @@ describe("an agent that can't list its settings", () => {
 describe("agents that are not installed", () => {
   it("lists them with how to install each", async () => {
     await showPlace([PLAIN_CLAUDE], [GEMINI, BINARY_ONLY]);
-    fireEvent.click(screen.getByRole("button", { name: CATALOG_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: CATALOG_NAME }));
     await wait(0);
 
     const list = screen.getByRole("list", { name: CATALOG_NAME });
@@ -391,8 +397,8 @@ describe("agents that are not installed", () => {
   it("copies an install command", async () => {
     const writeText = captureClipboard();
     await showPlace([PLAIN_CLAUDE], [GEMINI]);
-    fireEvent.click(screen.getByRole("button", { name: CATALOG_NAME }));
-    fireEvent.click(
+    await fireEvent.click(screen.getByRole("button", { name: CATALOG_NAME }));
+    await fireEvent.click(
       screen.getByRole("button", { name: new RegExp(COPY_INSTALL_NAME, "u") })
     );
     await wait(50);
@@ -404,7 +410,7 @@ describe("agents that are not installed", () => {
 describe("finding an agent to install", () => {
   it("points to them when no agent is installed", async () => {
     await showPlace([], [GEMINI]);
-    fireEvent.click(screen.getByRole("button", { name: CATALOG_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: CATALOG_NAME }));
     await wait(0);
 
     expect(
@@ -416,11 +422,11 @@ describe("finding an agent to install", () => {
 
   it("keeps the agents whose name or description has every word typed", async () => {
     await showPlace([PLAIN_CLAUDE], [GEMINI, BINARY_ONLY]);
-    fireEvent.click(screen.getByRole("button", { name: CATALOG_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: CATALOG_NAME }));
     await wait(0);
     const search = screen.getByRole("searchbox", { name: CATALOG_SEARCH_NAME });
 
-    fireEvent.change(search, { target: { value: " GOOSE  code " } });
+    await fireEvent.change(search, { target: { value: " GOOSE  code " } });
     const list = screen.getByRole("list", { name: CATALOG_NAME });
     expect(
       within(list)
@@ -428,7 +434,7 @@ describe("finding an agent to install", () => {
         .map(({ firstChild }) => firstChild?.textContent)
     ).toStrictEqual([BINARY_ONLY.name]);
 
-    fireEvent.change(search, { target: { value: "goose rust" } });
+    await fireEvent.change(search, { target: { value: "goose rust" } });
     expect(screen.getByText("No agent matches “goose rust”.")).toBeTruthy();
   });
 });

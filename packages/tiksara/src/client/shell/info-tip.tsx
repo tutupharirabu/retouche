@@ -1,22 +1,16 @@
-import { Tooltip } from "@base-ui/react/tooltip";
-import { type ReactNode, type RefCallback, use, useId, useState } from "react";
+import type { VNodeChild } from "vue";
 
+import { view } from "../view/view";
+import { Tooltip } from "./floating/tooltip";
 import { InfoIcon } from "./icons";
-import { PopupContainer } from "./portal/overlay-root";
 
 const TIP_GAP = 4;
 const TIP_OUTDENT = -6;
 const TIP_EDGE_MARGIN = 8;
 
-interface InfoTipProps {
-  about: string;
-  children: ReactNode;
-  id: string;
-  // Text that opens the tip in place of the info icon, and names it.
-  label?: ReactNode;
-}
-
-export function dismissOnEscape(dismiss: () => void): RefCallback<HTMLElement> {
+export function dismissOnEscape(
+  dismiss: () => void
+): (root: HTMLElement) => () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.stopPropagation();
@@ -24,54 +18,48 @@ export function dismissOnEscape(dismiss: () => void): RefCallback<HTMLElement> {
       dismiss();
     }
   };
-  return (button) => {
-    button?.addEventListener("keydown", onKeyDown);
+  return (root) => {
+    root.addEventListener("keydown", onKeyDown);
     return () => {
-      button?.removeEventListener("keydown", onKeyDown);
+      root.removeEventListener("keydown", onKeyDown);
     };
   };
 }
 
-export function InfoTip({ about, children, id, label }: InfoTipProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const triggerId = useId();
-  const container = use(PopupContainer);
-  return (
-    <Tooltip.Root onOpenChange={setIsOpen} open={isOpen} triggerId={triggerId}>
-      <Tooltip.Trigger
-        aria-describedby={id}
-        aria-label={label === undefined ? `About ${about}` : undefined}
-        className={label === undefined ? "dt-info-button" : "dt-info-text"}
-        closeOnClick={false}
-        delay={0}
-        id={triggerId}
-        onClick={() => {
-          setIsOpen(true);
-        }}
-        ref={
-          isOpen
-            ? dismissOnEscape(() => {
-                setIsOpen(false);
-              })
-            : undefined
-        }
-        type="button"
-      >
-        {label ?? <InfoIcon />}
-      </Tooltip.Trigger>
-      <Tooltip.Portal container={container} keepMounted>
-        <Tooltip.Positioner
-          align="start"
-          alignOffset={TIP_OUTDENT}
-          collisionPadding={TIP_EDGE_MARGIN}
-          side="bottom"
-          sideOffset={TIP_GAP}
-        >
-          <Tooltip.Popup className="dt-tip dt-info-tip" id={id} role="tooltip">
-            {children}
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
-  );
+interface InfoTipProps {
+  about: string;
+  id: string;
+  // Text that opens the tip in place of the info icon, and names it.
+  label?: (() => VNodeChild) | undefined;
 }
+
+export const InfoTip = view<InfoTipProps>(
+  "InfoTip",
+  { about: null, id: null, label: null },
+  (props, { slots }) =>
+    () => (
+      <Tooltip
+        align="start"
+        alignOffset={TIP_OUTDENT}
+        collisionPadding={TIP_EDGE_MARGIN}
+        delay={0}
+        isKept
+        popupClass="dt-tip dt-info-tip"
+        popupId={props.id}
+        side="bottom"
+        sideOffset={TIP_GAP}
+        tip={() => slots.default?.()}
+        trigger={(trigger) => (
+          <button
+            {...trigger}
+            aria-describedby={props.id}
+            aria-label={props.label ? undefined : `About ${props.about}`}
+            class={props.label ? "dt-info-text" : "dt-info-button"}
+            type="button"
+          >
+            {props.label ? props.label() : <InfoIcon />}
+          </button>
+        )}
+      />
+    )
+);

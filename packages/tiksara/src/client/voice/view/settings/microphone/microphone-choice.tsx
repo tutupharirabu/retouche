@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { shallowRef } from "vue";
 
+import { view } from "../../../../view/view";
 import type { MicMeter } from "../../../record/mic-level";
 import type { Voice } from "../../../voice";
 import { LevelBars } from "../../live/live-values";
 import { PROBLEM_HINTS } from "../../problem/voice-problem";
-import { SelectField } from "../choice";
+import { SelectField } from "../select/select-field";
 import { type MicTest, useMicTest } from "./use-mic-test";
 
 export const MICROPHONE_NAME = "Microphone";
@@ -27,63 +28,79 @@ function trackMeterLevel(
   };
 }
 
-function MicLevel({
-  onAsk,
-  test,
-}: {
+interface MicLevelProps {
   onAsk: () => void;
   test: MicTest | null;
-}) {
-  const meter = test?.meter;
-  if (meter) {
-    return <LevelBars track={(show) => trackMeterLevel(meter, show)} />;
-  }
-  return test?.isAllowed === false && test.problem === null ? (
-    <button
-      aria-label={TEST_MICROPHONE_NAME}
-      className="dt-voice-link"
-      onClick={onAsk}
-      type="button"
-    >
-      Test
-    </button>
-  ) : null;
 }
 
-export function MicrophoneChoice({ voice }: { voice: Voice }) {
-  const [isAsked, setIsAsked] = useState(false);
-  const { microphone } = voice.preferences;
-  const test = useMicTest(microphone, isAsked);
-  const microphones = test?.microphones ?? [];
-  const problem = test?.problem ?? null;
-  const isListed = microphones.some(({ id }) => id === microphone);
-  return (
-    <div className="dt-voice-mic">
-      <SelectField
-        about={null}
-        aside={
-          <MicLevel
-            onAsk={() => {
-              setIsAsked(true);
+const MicLevel = view<MicLevelProps>(
+  "MicLevel",
+  { onAsk: null, test: null },
+  (props) => () => {
+    const meter = props.test?.meter ?? null;
+    if (meter !== null) {
+      return <LevelBars track={(show) => trackMeterLevel(meter, show)} />;
+    }
+    return props.test?.isAllowed === false && props.test.problem === null ? (
+      <button
+        aria-label={TEST_MICROPHONE_NAME}
+        class="dt-voice-link"
+        onClick={props.onAsk}
+        type="button"
+      >
+        Test
+      </button>
+    ) : null;
+  }
+);
+
+export const MicrophoneChoice = view<{ voice: Voice }>(
+  "MicrophoneChoice",
+  { voice: null },
+  (props) => {
+    const isAsked = shallowRef(false);
+    const test = useMicTest(
+      () => props.voice.preferences.microphone,
+      () => isAsked.value
+    );
+    return () => {
+      const { voice } = props;
+      const { microphone } = voice.preferences;
+      const current = test.value;
+      const microphones = current?.microphones ?? [];
+      const problem = current?.problem ?? null;
+      const isListed = microphones.some(({ id }) => id === microphone);
+      return (
+        <div class="dt-voice-mic">
+          <SelectField
+            about={null}
+            aside={() => (
+              <MicLevel
+                onAsk={() => {
+                  isAsked.value = true;
+                }}
+                test={current}
+              />
+            )}
+            name={MICROPHONE_NAME}
+            onPick={(id) => {
+              voice.actions.setPreferences({
+                microphone: id === "" ? null : id,
+              });
             }}
-            test={test}
+            options={[
+              { label: SYSTEM_DEFAULT_NAME, value: "" },
+              ...microphones.map(({ id, label }) => ({ label, value: id })),
+            ]}
+            value={isListed && microphone !== null ? microphone : ""}
           />
-        }
-        name={MICROPHONE_NAME}
-        onPick={(id) => {
-          voice.actions.setPreferences({ microphone: id === "" ? null : id });
-        }}
-        options={[
-          { label: SYSTEM_DEFAULT_NAME, value: "" },
-          ...microphones.map(({ id, label }) => ({ label, value: id })),
-        ]}
-        value={isListed && microphone !== null ? microphone : ""}
-      />
-      {problem !== null && (
-        <p className="dt-voice-hint" role="alert">
-          {PROBLEM_HINTS[problem]}
-        </p>
-      )}
-    </div>
-  );
-}
+          {problem !== null && (
+            <p class="dt-voice-hint" role="alert">
+              {PROBLEM_HINTS[problem]}
+            </p>
+          )}
+        </div>
+      );
+    };
+  }
+);

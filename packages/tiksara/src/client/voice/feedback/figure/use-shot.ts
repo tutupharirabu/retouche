@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { computed, shallowRef, type ComputedRef } from "vue";
 
 import type { VoiceStoredShot } from "../../../../protocol";
+import { afterRender } from "../../../view/after-render";
 import type { Recorder, RecorderActions } from "../../voice";
 
 // What showing a shot takes.
@@ -21,43 +22,61 @@ interface ShownShot extends ShotImage {
 
 // A shot's image, loaded the first time something shows it.
 export function useShotImage(
-  source: Omit<ShotSource, "session">,
-  shotId: string | null
-): ShotImage {
-  const [lost, setLost] = useState<string | null>(null);
-  const url = shotId === null ? undefined : source.shotUrls.get(shotId);
-  const isLost = shotId !== null && url === undefined && lost === shotId;
-  const wanted = url === undefined && !isLost ? shotId : null;
-  const { loadShot } = source.actions;
+  source: () => Omit<ShotSource, "session">,
+  shotId: () => string | null
+): ComputedRef<ShotImage> {
+  const lost = shallowRef<string | null>(null);
+  const url = computed(() => {
+    const id = shotId();
+    return id === null ? undefined : source().shotUrls.get(id);
+  });
+  const isLost = computed(() => {
+    const id = shotId();
+    return id !== null && url.value === undefined && lost.value === id;
+  });
+  const wanted = computed(() =>
+    url.value === undefined && !isLost.value ? shotId() : null
+  );
 
-  useEffect(() => {
-    if (wanted === null) {
-      return;
-    }
-    let isCurrent = true;
-    const load = async () => {
-      const loaded = await loadShot(wanted);
-      if (isCurrent && loaded === null) {
-        setLost(wanted);
+  afterRender(
+    () => [source().actions.loadShot, wanted.value],
+    ([loadShot, target]) => {
+      if (target === null) {
+        return;
       }
-    };
-    void load();
-    return () => {
-      isCurrent = false;
-    };
-  }, [loadShot, wanted]);
+      let isCurrent = true;
+      const load = async () => {
+        const loaded = await loadShot(target);
+        if (isCurrent && loaded === null) {
+          lost.value = target;
+        }
+      };
+      void load();
+      return () => {
+        isCurrent = false;
+      };
+    }
+  );
 
-  return {
-    isLost,
-    retry: () => {
-      setLost(null);
-    },
-    url,
+  const retry = () => {
+    lost.value = null;
   };
+
+  return computed(() => ({
+    isLost: isLost.value,
+    retry,
+    url: url.value,
+  }));
 }
 
 // The session's shot and its image.
-export function useShot(source: ShotSource, shotId: string | null): ShownShot {
-  const shot = source.session?.shots.find(({ id }) => id === shotId);
-  return { ...useShotImage(source, shot?.id ?? null), shot };
+export function useShot(
+  source: () => ShotSource,
+  shotId: () => string | null
+): ComputedRef<ShownShot> {
+  const shot = computed(() =>
+    source().session?.shots.find(({ id }) => id === shotId())
+  );
+  const image = useShotImage(source, () => shot.value?.id ?? null);
+  return computed(() => ({ ...image.value, shot: shot.value }));
 }

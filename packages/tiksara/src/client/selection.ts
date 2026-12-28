@@ -1,5 +1,5 @@
-import { overrideLabels } from "./fiber/call-sites";
-import type { OverrideInstance } from "./fiber/scan-overrides";
+import { overrideLabels } from "./overrides/call-sites";
+import type { OverrideInstance } from "./overrides/scan-overrides";
 
 export interface Picked {
   component: string;

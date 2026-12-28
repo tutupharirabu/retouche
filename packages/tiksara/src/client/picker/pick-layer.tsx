@@ -1,6 +1,14 @@
-import { type RefObject, useEffect, useRef } from "react";
+import {
+  computed,
+  type ComputedRef,
+  type Ref,
+  shallowRef,
+  type VNodeChild,
+} from "vue";
 
 import { ElementOutline } from "../dots/element-outline";
+import { afterRender } from "../view/after-render";
+import { view } from "../view/view";
 import { type AreaDrag, createAreaDrag } from "./aim/area-drag";
 import { isAimKey, pageElementAt } from "./aim/element-walk";
 import { isTextField } from "./aim/keyboard";
@@ -168,90 +176,138 @@ function reclaimFocus(layer: HTMLElement, { noted }: Picking): () => void {
 }
 
 interface PickRefs {
-  layerRef: RefObject<HTMLDivElement | null>;
-  marqueeRef: RefObject<HTMLDivElement | null>;
+  layerRef: Readonly<Ref<HTMLDivElement | null>>;
+  marqueeRef: Readonly<Ref<HTMLDivElement | null>>;
 }
 
-function usePickEvents(picking: Picking, aim: Aim): PickRefs {
-  const layerRef = useRef<HTMLDivElement>(null);
-  const marqueeRef = useRef<HTMLDivElement>(null);
-  const sessionRef = useRef<PickSession>(null);
-  const hasCard = picking.noted !== null;
-  useEffect(() => {
-    if (!hasCard) {
-      layerRef.current?.focus({ preventScroll: true });
+function usePickEvents(
+  picking: () => Picking,
+  aim: ComputedRef<Aim>
+): PickRefs {
+  const layerRef = shallowRef<HTMLDivElement | null>(null);
+  const marqueeRef = shallowRef<HTMLDivElement | null>(null);
+  let sessionRef: PickSession | null = null;
+  const hasCard = computed(() => picking().noted !== null);
+  afterRender(
+    () => [hasCard.value],
+    ([hasCardValue]) => {
+      if (!hasCardValue) {
+        layerRef.value?.focus({ preventScroll: true });
+      }
     }
-  }, [hasCard]);
+  );
 
-  useEffect(() => {
-    const layer = layerRef.current;
-    const marquee = marqueeRef.current;
-    if (!(layer && marquee)) {
-      return;
+  afterRender(
+    () => [aim.value, picking()],
+    ([currentAim, currentPicking]) => {
+      const layer = layerRef.value;
+      const marquee = marqueeRef.value;
+      if (!(layer && marquee)) {
+        return;
+      }
+      const session = sessionRef ?? {
+        areaDrag: createAreaDrag(marquee),
+        pan: { area: null, last: null },
+        pointer: null,
+      };
+      sessionRef = session;
+      const stopListening = listenOnLayer(layer, {
+        aim: currentAim,
+        picking: currentPicking,
+        session,
+      });
+      const stopReclaiming = reclaimFocus(layer, currentPicking);
+      return () => {
+        stopListening();
+        stopReclaiming();
+      };
     }
-    const session = sessionRef.current ?? {
-      areaDrag: createAreaDrag(marquee),
-      pan: { area: null, last: null },
-      pointer: null,
-    };
-    sessionRef.current = session;
-    const stopListening = listenOnLayer(layer, { aim, picking, session });
-    const stopReclaiming = reclaimFocus(layer, picking);
-    return () => {
-      stopListening();
-      stopReclaiming();
-    };
-  }, [aim, picking]);
+  );
 
   return { layerRef, marqueeRef };
 }
 
-export function AimLabel({
-  component,
-  element,
-}: {
+interface AimLabelProps {
   component: string | null;
   element: Element;
-}) {
-  return component === null ? (
-    `<${element.localName}>`
-  ) : (
-    <>
-      {component}
-      <span className="dt-outline-tag">{element.localName}</span>
-    </>
-  );
 }
 
-export function PickLayer({ picking }: { picking: Picking }) {
-  const aim = useAim((element) => {
-    picking.onRest?.(element);
-  });
-  const { layerRef, marqueeRef } = usePickEvents(picking, aim);
-  const { aimed } = aim;
-  const shown = aimed === picking.noted ? null : aimed;
-  const component = useElementName(picking.naming, aimed);
+export const AimLabel = view<AimLabelProps>(
+  "AimLabel",
+  { component: null, element: null },
+  (props) => () => {
+    const { component, element } = props;
+    return component === null ? (
+      `<${element.localName}>`
+    ) : (
+      <>
+        {component}
+        <span class="dt-outline-tag">{element.localName}</span>
+      </>
+    );
+  }
+);
 
+interface PickLayerProps {
+  picking: Picking;
+}
+
+interface PickLayerState {
+  aimed: ComputedRef<Element | null>;
+  component: ComputedRef<string | null>;
+  layerRef: Readonly<Ref<HTMLDivElement | null>>;
+  marqueeRef: Readonly<Ref<HTMLDivElement | null>>;
+  props: PickLayerProps;
+}
+
+function renderPickLayer(state: PickLayerState): VNodeChild {
+  const { aimed, component, layerRef, marqueeRef, props } = state;
+  const { picking } = props;
+  const currentAim = aimed.value;
+  const shown = currentAim === picking.noted ? null : currentAim;
   return (
     <div
       aria-label="Pick an element on the page"
-      className="dt-pick"
+      class="dt-pick"
       data-noting={picking.noted !== null}
       ref={layerRef}
       role="application"
-      tabIndex={-1}
+      tabindex={-1}
     >
       <ElementOutline
         kind="pick"
-        label={shown && <AimLabel component={component} element={shown} />}
+        {...(shown
+          ? {
+              label: () => (
+                <AimLabel component={component.value} element={shown} />
+              ),
+            }
+          : {})}
         layerRef={layerRef}
         node={shown}
         tone="override"
       />
-      <div aria-hidden="true" className="dt-marquee" hidden ref={marqueeRef} />
-      <span aria-live="polite" className="dt-sr-only">
-        {aimed && `${component ?? ""} ${aimed.localName}`.trim()}
+      <div aria-hidden="true" class="dt-marquee" hidden ref={marqueeRef} />
+      <span aria-live="polite" class="dt-sr-only">
+        {currentAim &&
+          `${component.value ?? ""} ${currentAim.localName}`.trim()}
       </span>
     </div>
   );
 }
+
+export const PickLayer = view<PickLayerProps>(
+  "PickLayer",
+  { picking: null },
+  (props) => {
+    const aim = useAim((element) => {
+      props.picking.onRest?.(element);
+    });
+    const { layerRef, marqueeRef } = usePickEvents(() => props.picking, aim);
+    const aimed = computed(() => aim.value.aimed);
+    const component = useElementName(props.picking.naming, () => aimed.value);
+
+    return () =>
+      renderPickLayer({ aimed, component, layerRef, marqueeRef, props });
+  }
+);

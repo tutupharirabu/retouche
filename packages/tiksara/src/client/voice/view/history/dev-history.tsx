@@ -1,3 +1,4 @@
+import { view } from "../../../view/view";
 import type { Voice } from "../../voice";
 import { HistorySpot, type SessionShelf } from "./session-history";
 import { useSessionHistory } from "./use-session-history";
@@ -19,20 +20,23 @@ function closingWhatGoes(shelf: SessionShelf, voice: Voice): SessionShelf {
   };
 }
 
-export function DevHistory({
-  onOpened,
-  voice,
-}: {
+interface DevHistoryProps {
   onOpened: () => void;
   voice: Voice;
-}) {
-  const shelf = closingWhatGoes(useSessionHistory(), voice);
-  return (
-    <HistorySpot
-      failedNotice={FAILED_NOTICE}
-      onOpened={onOpened}
-      shelf={shelf}
-      voice={voice}
-    />
-  );
 }
+
+export const DevHistory = view<DevHistoryProps>(
+  "DevHistory",
+  { onOpened: null, voice: null },
+  (props) => {
+    const shelf = useSessionHistory();
+    return () => (
+      <HistorySpot
+        failedNotice={FAILED_NOTICE}
+        onOpened={props.onOpened}
+        shelf={closingWhatGoes(shelf.value, props.voice)}
+        voice={props.voice}
+      />
+    );
+  }
+);

@@ -1,10 +1,9 @@
 import babel from "@rolldown/plugin-babel";
+import vueJsx from "@vue/babel-plugin-jsx";
 import { defineConfig } from "vitest/config";
 
-import { REACT_COMPILER } from "./react-compiler.ts";
-
 export default defineConfig({
-  plugins: [babel({ plugins: [REACT_COMPILER] })],
+  plugins: [babel({ plugins: [vueJsx] })],
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],

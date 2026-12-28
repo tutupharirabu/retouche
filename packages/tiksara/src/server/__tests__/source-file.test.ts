@@ -9,7 +9,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -53,17 +52,6 @@ beforeAll(() => {
   writeFile(join(app, ".env.local"), "SECRET=x");
   writeFile(join(sandbox, "outside.tsx"), "export const leaked = true;");
   symlinkSync(join(sandbox, "outside.tsx"), join(app, "src", "linked.tsx"));
-  const chunk = join(app, ".next", "dev", "server", "chunks", "ssr", "page.js");
-  writeFile(chunk, "render();\n//# sourceMappingURL=page.js.map\n");
-  writeFile(
-    `${chunk}.map`,
-    JSON.stringify({
-      mappings: "AAGM",
-      sources: ["turbopack:///[project]/apps/web/app/page.tsx"],
-      version: 3,
-    })
-  );
-  writeFile(join(sandbox, "outside.js"), "render();\n");
   roots = resolveProjectRoots(app);
 });
 
@@ -143,18 +131,6 @@ describe(normalizeSourceFileName, () => {
 });
 
 describe(readSourceFile, () => {
-  it("resolves a turbopack [project] path against the workspace", async () => {
-    const outcome = await read("turbopack:///[project]/apps/web/app/page.tsx");
-    expect(outcome.ok && outcome.value.path).toBe("apps/web/app/page.tsx");
-  });
-
-  it("resolves a webpack-internal path with a layer against the app", async () => {
-    const outcome = await read(
-      "webpack-internal:///(app-pages-browser)/./app/page.tsx?1234"
-    );
-    expect(outcome.ok && outcome.value.path).toBe("apps/web/app/page.tsx");
-  });
-
   it("resolves a Vite /src path and dev-server URLs against the app", async () => {
     const fromPath = await read("/src/App.tsx");
     const fromUrl = await read("http://localhost:5173/src/App.tsx?t=1700");
@@ -181,11 +157,6 @@ describe(readSourceFile, () => {
     expect(
       outcomes.map((outcome) => outcome.ok && outcome.value.path)
     ).toStrictEqual(["apps/web/src/App.tsx", "apps/web/app/page.tsx"]);
-  });
-
-  it("resolves a [project] path against a workspace folder inside the repository", async () => {
-    const outcome = await read("turbopack:///[project]/web/app/page.tsx");
-    expect(outcome.ok && outcome.value.path).toBe("apps/web/app/page.tsx");
   });
 
   it("reads a file in a folder named with a #", async () => {
@@ -261,57 +232,5 @@ describe("readSourceFile on files it cannot serve", () => {
   it("reports a missing file as not found", async () => {
     const outcome = await read("src/Missing.tsx");
     expect(outcome).toMatchObject({ ok: false, status: 404 });
-  });
-});
-
-describe("readSourceFile on Server Component frames", () => {
-  it("maps a Server Component frame through the chunk's map on disk", async () => {
-    const chunk = join(roots.root, ".next/dev/server/chunks/ssr/page.js");
-    const outcome = await readSourceFile(
-      {
-        column: 0,
-        fileName: `about://React/Server/${pathToFileURL(chunk).href}?42`,
-        line: 1,
-      },
-      roots
-    );
-    expect(outcome).toMatchObject({
-      ok: true,
-      value: {
-        column: 6,
-        elementLines: { end: 4, start: 4 },
-        line: 4,
-        path: "apps/web/app/page.tsx",
-      },
-    });
-  });
-
-  // On Windows, React prints the server's own path, `C:%5Capp%5C.next`, where other systems have a file URL.
-  it("maps a frame that names its chunk by path rather than by URL", async () => {
-    const chunk = join(roots.root, ".next/dev/server/chunks/ssr/page.js");
-    const outcome = await readSourceFile(
-      {
-        column: 0,
-        fileName: `about://React/Server/${encodeURIComponent(chunk)}`,
-        line: 1,
-      },
-      roots
-    );
-    expect(outcome).toMatchObject({
-      ok: true,
-      value: { line: 4, path: "apps/web/app/page.tsx" },
-    });
-  });
-
-  it("refuses a Server Component frame pointing outside the repository", async () => {
-    const outcome = await readSourceFile(
-      {
-        column: 0,
-        fileName: `about://React/Server/${pathToFileURL(join(sandbox, "outside.js")).href}`,
-        line: 1,
-      },
-      roots
-    );
-    expect(outcome).toMatchObject({ ok: false, status: 403 });
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { computed, nextTick, type ComputedRef } from "vue";
 import { z } from "zod";
 
 import { EASE_MORPH } from "../../theme";
@@ -8,6 +8,7 @@ import {
 } from "../shell/stored-preference";
 import { WIDGET_MARKER } from "../shell/widget-events";
 import { REDUCED_MOTION } from "../styles/tokens";
+import { afterRender } from "../view/after-render";
 import {
   clampPanelWidth,
   EDGES,
@@ -93,23 +94,33 @@ function showSheetHeight(height: string): void {
   document.documentElement.style.setProperty(SHEET_HEIGHT_VAR, height);
 }
 
-function usePageAttribute(name: string, value: string | null): void {
-  useEffect(() => {
-    if (value === null) {
-      return;
+function previewSheet(share: number): void {
+  showSheetHeight(`${share * 100}dvh`);
+}
+
+function usePageAttribute(name: string, read: () => string | null): void {
+  afterRender(
+    () => [read()],
+    ([value]) => {
+      if (value === null) {
+        return;
+      }
+      const page = document.documentElement;
+      page.setAttribute(name, value);
+      return () => {
+        page.removeAttribute(name);
+      };
     }
-    const page = document.documentElement;
-    page.setAttribute(name, value);
-    return () => {
-      page.removeAttribute(name);
-    };
-  }, [name, value]);
+  );
 }
 
 async function playSlide(update: () => void): Promise<void> {
   const { ready } = document.startViewTransition({
     types: [PAGE_SLIDE],
-    update,
+    update: async () => {
+      update();
+      await nextTick();
+    },
   });
   try {
     await ready;
@@ -132,64 +143,85 @@ export function slidePage(update: () => void): void {
   void playSlide(update);
 }
 
-function usePageRoom(options: {
+interface PageRoomOptions {
   dock: StoredDock;
   isOpen: boolean;
   roomSide: Side | null;
-}): void {
-  const { dock, isOpen, roomSide } = options;
-
-  useEffect(() => {
-    const style = document.createElement("style");
-    style.textContent = PAGE_STYLES;
-    document.head.append(style);
-    return () => {
-      style.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    showPanelWidth(dock.width);
-    return () => {
-      document.documentElement.style.removeProperty(PANEL_WIDTH_VAR);
-    };
-  }, [dock.width]);
-
-  useEffect(() => {
-    showSheetHeight(sheetHeight(dock.sheet));
-    return () => {
-      document.documentElement.style.removeProperty(SHEET_HEIGHT_VAR);
-    };
-  }, [dock.sheet]);
-
-  usePageAttribute(PINNED_ATTRIBUTE, roomSide);
-  usePageAttribute(SHEET_ATTRIBUTE, isOpen ? dock.edge : null);
 }
 
-export function useDock(isOpen: boolean): Dock {
-  const [dock, setDock] = useStoredPreference(STORED_DOCK);
-  const roomSide = isOpen && dock.isPinned ? dock.side : null;
-  usePageRoom({ dock, isOpen, roomSide });
+function usePageRoom(options: () => PageRoomOptions): void {
+  afterRender(
+    () => [],
+    () => {
+      const style = document.createElement("style");
+      style.textContent = PAGE_STYLES;
+      document.head.append(style);
+      return () => {
+        style.remove();
+      };
+    }
+  );
 
-  return {
-    ...dock,
-    fitSheet: (sheet) => {
+  afterRender(
+    () => [options().dock.width],
+    ([width]) => {
+      showPanelWidth(width);
+      return () => {
+        document.documentElement.style.removeProperty(PANEL_WIDTH_VAR);
+      };
+    }
+  );
+
+  afterRender(
+    () => [options().dock.sheet],
+    ([sheet]) => {
       showSheetHeight(sheetHeight(sheet));
-      setDock((current) => ({ ...current, sheet }));
-    },
-    moveTo: (placement) => {
-      setDock((current) => ({ ...current, ...placement }));
-    },
-    previewSheet: (share) => {
-      showSheetHeight(`${share * 100}dvh`);
-    },
-    previewWidth: showPanelWidth,
-    resizeTo: (width) => {
-      setDock((current) => ({ ...current, width: clampPanelWidth(width) }));
-    },
-    roomSide,
-    togglePin: () => {
-      setDock((current) => ({ ...current, isPinned: !current.isPinned }));
-    },
+      return () => {
+        document.documentElement.style.removeProperty(SHEET_HEIGHT_VAR);
+      };
+    }
+  );
+
+  usePageAttribute(PINNED_ATTRIBUTE, () => options().roomSide);
+  usePageAttribute(SHEET_ATTRIBUTE, () => {
+    const { dock, isOpen } = options();
+    return isOpen ? dock.edge : null;
+  });
+}
+
+export function useDock(isOpen: () => boolean): ComputedRef<Dock> {
+  const stored = useStoredPreference(STORED_DOCK);
+  const roomSide = computed<Side | null>(() =>
+    isOpen() && stored.value.isPinned ? stored.value.side : null
+  );
+  usePageRoom(() => ({
+    dock: stored.value,
+    isOpen: isOpen(),
+    roomSide: roomSide.value,
+  }));
+
+  const fitSheet = (sheet: SheetDetent): void => {
+    showSheetHeight(sheetHeight(sheet));
+    stored.value = { ...stored.value, sheet };
   };
+  const moveTo = (placement: Partial<Placement>): void => {
+    stored.value = { ...stored.value, ...placement };
+  };
+  const resizeTo = (width: number): void => {
+    stored.value = { ...stored.value, width: clampPanelWidth(width) };
+  };
+  const togglePin = (): void => {
+    stored.value = { ...stored.value, isPinned: !stored.value.isPinned };
+  };
+
+  return computed<Dock>(() => ({
+    ...stored.value,
+    fitSheet,
+    moveTo,
+    previewSheet,
+    previewWidth: showPanelWidth,
+    resizeTo,
+    roomSide: roomSide.value,
+    togglePin,
+  }));
 }

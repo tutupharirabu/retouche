@@ -1,9 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { fireEvent, render, screen } from "../testing/dom";
 import { type Crumb, PanelHead } from "./panel-head";
-
-afterEach(cleanup);
 
 const BACK = "Back somewhere";
 
@@ -13,31 +11,31 @@ function crumb(back: Crumb["back"]): Crumb {
     isError: false,
     stepper: null,
     tab: "review",
-    title: "Place",
+    title: () => "Place",
     tools: null,
   };
 }
 
 function head(back: Crumb["back"]) {
-  return (
+  return () => (
     <PanelHead
       crumb={crumb(back)}
       onClose={vi.fn<() => void>()}
-      start={null}
-      tools={null}
+      start={() => null}
+      tools={() => null}
     />
   );
 }
 
 describe("the panel's back button", () => {
-  it("leaves the keyboard on the title when going back removes it", () => {
+  it("leaves the keyboard on the title when going back removes it", async () => {
     const onBack = vi.fn<() => void>();
     const { rerender } = render(head({ name: BACK, onBack }));
     const back = screen.getByRole("button", { name: BACK });
     back.focus();
-    fireEvent.click(back);
+    await fireEvent.click(back);
 
-    rerender(head(null));
+    await rerender(head(null));
 
     expect(document.activeElement).toBe(
       screen.getByRole("heading", { name: "Place" })

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { computed, type ComputedRef, shallowRef } from "vue";
 
 import type { CompiledConfig } from "../../../rules/find-overrides";
-import { onPageCommits } from "../../fiber/commits/page-commits";
+import { onPageCommits } from "../../overrides/commits/page-commits";
+import { afterRender } from "../../view/after-render";
 import { type CornerFinding, measureCorners } from "./measure-corners";
 
 function isSameFinding(a: CornerFinding, b: CornerFinding): boolean {
@@ -25,28 +26,35 @@ function sameFindings(a: CornerFinding[], b: CornerFinding[]): boolean {
   );
 }
 
-export function useCornerScan(options: {
-  config: CompiledConfig | null;
-  isPaused: boolean;
-}): CornerFinding[] {
-  const [findings, setFindings] = useState<CornerFinding[]>([]);
-  const published = useRef(findings);
-  const { config, isPaused } = options;
+export function useCornerScan(
+  options: () => {
+    config: CompiledConfig | null;
+    isPaused: boolean;
+  }
+): ComputedRef<CornerFinding[]> {
+  const findings = shallowRef<CornerFinding[]>([]);
+  let published: CornerFinding[] = [];
 
-  useEffect(() => {
-    if (!config || isPaused) {
-      return;
-    }
-    const rescan = () => {
-      const next = measureCorners(config);
-      if (!sameFindings(published.current, next)) {
-        published.current = next;
-        setFindings(next);
+  afterRender(
+    () => {
+      const { config, isPaused } = options();
+      return [config, isPaused] as const;
+    },
+    ([config, isPaused]) => {
+      if (!config || isPaused) {
+        return;
       }
-    };
-    rescan();
-    return onPageCommits(rescan);
-  }, [config, isPaused]);
+      const rescan = () => {
+        const next = measureCorners(config);
+        if (!sameFindings(published, next)) {
+          published = next;
+          findings.value = next;
+        }
+      };
+      rescan();
+      return onPageCommits(rescan);
+    }
+  );
 
-  return config ? findings : [];
+  return computed(() => (options().config ? findings.value : []));
 }

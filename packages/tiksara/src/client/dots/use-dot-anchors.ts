@@ -1,8 +1,8 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { computed, type ComputedRef, type Ref, shallowRef } from "vue";
 
-import type { OverrideInstance } from "../fiber/scan-overrides";
+import type { OverrideInstance } from "../overrides/scan-overrides";
 import { visibleViewport } from "../picker/aim/visible-viewport";
+import { afterRender } from "../view/after-render";
 import { type Aim, aimInside, measurePage } from "./arrow/dot-arrow";
 import { watchReach } from "./near-viewport";
 import { isInScrollingArea, onSettledLayoutChange } from "./page-layout";
@@ -135,50 +135,61 @@ function keepUnchanged(befores: DotAnchor[], next: DotAnchor[]): DotAnchor[] {
   });
 }
 
-export function useDotAnchors(options: {
-  instances: OverrideInstance[];
-  isActive: boolean;
-  layerRef: RefObject<HTMLElement | null>;
-}): DotAnchor[] {
-  const [anchors, setAnchors] = useState<DotAnchor[]>([]);
-  const published = useRef(anchors);
-  const { instances, isActive, layerRef } = options;
+function changedAnchors(befores: DotAnchor[], next: DotAnchor[]): boolean {
+  return (
+    next.length !== befores.length ||
+    next.some((anchor, index) => anchor !== befores[index])
+  );
+}
 
-  useEffect(() => {
-    if (!isActive) {
-      return;
-    }
-    let near: OverrideInstance[] | null = null;
-    const update = () => {
-      const layer = layerRef.current;
-      if (!(layer && near)) {
+export function useDotAnchors(
+  options: () => {
+    instances: OverrideInstance[];
+    isActive: boolean;
+    layerRef: Readonly<Ref<HTMLElement | null>>;
+  }
+): ComputedRef<DotAnchor[]> {
+  const anchors = shallowRef<DotAnchor[]>([]);
+  let published: DotAnchor[] = [];
+
+  afterRender(
+    () => {
+      const { instances, isActive, layerRef } = options();
+      return [instances, isActive, layerRef] as const;
+    },
+    ([instances, isActive, layerRef]) => {
+      if (!isActive) {
         return;
       }
-      const befores = published.current;
-      const next = keepUnchanged(
-        befores,
-        measure(near, layer.getBoundingClientRect())
-      );
-      if (
-        next.length !== befores.length ||
-        next.some((anchor, index) => anchor !== befores[index])
-      ) {
-        published.current = next;
-        setAnchors(next);
-      }
-    };
-    const stopWatching = watchReach(instances, (inReach) => {
-      near = inReach;
-      update();
-    });
-    const stopMeasuring = onSettledLayoutChange(() => {
-      flushSync(update);
-    });
-    return () => {
-      stopWatching();
-      stopMeasuring();
-    };
-  }, [instances, isActive, layerRef]);
+      let near: OverrideInstance[] | null = null;
+      const update = () => {
+        const layer = layerRef.value;
+        if (!(layer && near)) {
+          return;
+        }
+        const befores = published;
+        const next = keepUnchanged(
+          befores,
+          measure(near, layer.getBoundingClientRect())
+        );
+        if (changedAnchors(befores, next)) {
+          published = next;
+          anchors.value = next;
+        }
+      };
+      const stopWatching = watchReach(instances, (inReach) => {
+        near = inReach;
+        update();
+      });
+      const stopMeasuring = onSettledLayoutChange(() => {
+        update();
+      });
+      return () => {
+        stopWatching();
+        stopMeasuring();
+      };
+    }
+  );
 
-  return anchors;
+  return computed(() => anchors.value);
 }

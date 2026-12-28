@@ -1,7 +1,10 @@
 import { findOverrides, type Override } from "../../rules/find-overrides";
 import type { CallProps } from "../../rules/props/prop-readings";
-import type { OverrideInstance, ScanOptions } from "../fiber/scan-overrides";
-import { swapProps } from "../fiber/strip/stripped-props";
+import type {
+  OverrideInstance,
+  ScanOptions,
+} from "../overrides/scan-overrides";
+import { swapProps } from "../overrides/strip/stripped-props";
 import { readSheetGroups } from "../stylesheets/sheet-groups";
 import {
   firstElement,
@@ -19,7 +22,7 @@ const KEBAB = /-(?<letter>\w)/gu;
 type Identity = VueInstance["type"] | NonNullable<VueInstance["render"]>;
 
 const ids = new WeakMap<Identity, number>();
-// Below zero, apart from the ids React instances get.
+// Below zero, so they never clash with ids handed out elsewhere.
 let nextId = -1;
 
 function idOf(identity: Identity): number {
@@ -88,8 +91,8 @@ export function scanVue({
           {
             component,
             id: idOf(instance),
+            instance,
             node: firstElement(instance),
-            origin: { instance, kind: "vue" },
             overrides,
             revision: hotRevision(instance, writer),
             site: siteKey(instance, writer),

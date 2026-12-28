@@ -1,4 +1,6 @@
-import "../testing/instrument";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import Layer from "../layer";
 import {
   cleanup,
   fireEvent,
@@ -6,11 +8,7 @@ import {
   screen,
   waitFor,
   within,
-} from "@testing-library/react";
-import type { ReactNode } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-
-import Layer from "../layer";
+} from "../testing/dom";
 import {
   config,
   focusedIn,
@@ -20,7 +18,9 @@ import {
   pointAt,
   serveDevRoute,
   Text,
+  writtenAt,
 } from "../testing/layer-page";
+import { view } from "../view/view";
 
 const PICK_NAME = /pick/i;
 const TYPOGRAPHY_NAME = /typograph/i;
@@ -38,47 +38,56 @@ afterEach(() => {
 
 function ignoreClick(): void {}
 
-function Hero({ children }: { children: ReactNode }) {
-  return <h1 className="hero-title">{children}</h1>;
-}
+const Hero = view("Hero", {}, (_props, { slots }) => () => (
+  <h1 class="hero-title" {...writtenAt(41)}>
+    {slots.default?.()}
+  </h1>
+));
 
-function Highlight({ children }: { children: ReactNode }) {
-  return <em>{children}</em>;
-}
+const Highlight = view("Highlight", {}, (_props, { slots }) => () => (
+  <em class="highlight" {...writtenAt(45)}>
+    {slots.default?.()}
+  </em>
+));
 
-function Landing({
-  hasHero = true,
-  onBuy = ignoreClick,
-}: {
+interface LandingProps {
   hasHero?: boolean;
   onBuy?: () => void;
-}) {
-  return (
+}
+
+const Landing = view<LandingProps>(
+  "Landing",
+  { hasHero: null, onBuy: null },
+  (props) => () => (
     <>
       <style>{".hero-title { font-size: 32px; }"}</style>
-      {hasHero && <Hero>Welcome</Hero>}
-      <Text className="text-lg">
-        <Highlight>Pricing</Highlight>
+      {(props.hasHero ?? true) && <Hero {...writtenAt(51)}>Welcome</Hero>}
+      <Text class="text-lg" {...writtenAt(52)}>
+        <Highlight {...writtenAt(53)}>Pricing</Highlight>
       </Text>
-      <hr />
-      <button onClick={onBuy} type="button">
+      <hr class="divider" {...writtenAt(55)} />
+      <button
+        onClick={props.onBuy ?? ignoreClick}
+        type="button"
+        {...writtenAt(56)}
+      >
         Buy
       </button>
       <Layer config={config} />
     </>
-  );
-}
+  )
+);
 
 function captureLayer(panel: HTMLElement): HTMLElement {
   return within(panel).getByRole("application", { name: PICK_NAME });
 }
 
-function inspect(panel: HTMLElement, element: Element): void {
+async function inspect(panel: HTMLElement, element: Element): Promise<void> {
   pointAt(element);
-  fireEvent.click(pickButton(panel));
+  await fireEvent.click(pickButton(panel));
   const layer = captureLayer(panel);
-  fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
-  fireEvent.click(layer, { clientX: 10, clientY: 10, shiftKey: true });
+  await fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
+  await fireEvent.click(layer, { clientX: 10, clientY: 10, shiftKey: true });
 }
 
 type Box = readonly [left: number, top: number, width: number, height: number];
@@ -102,45 +111,45 @@ function layOutLanding(): void {
   layOut(screen.getByRole("button", { name: "Buy" }), [0, 120, 80, 30]);
 }
 
-function dragAcross(
+async function dragAcross(
   layer: HTMLElement,
   drag: { from: Point; shiftKey?: boolean; to: Point }
-): void {
+): Promise<void> {
   const pointer = { pointerId: 1, pointerType: "mouse" };
   const [fromX, fromY] = drag.from;
   const [toX, toY] = drag.to;
   const end = { clientX: toX, clientY: toY, shiftKey: drag.shiftKey ?? false };
-  fireEvent.pointerDown(layer, {
+  await fireEvent.pointerDown(layer, {
     ...pointer,
     button: 0,
     buttons: 1,
     clientX: fromX,
     clientY: fromY,
   });
-  fireEvent.pointerMove(layer, { ...pointer, buttons: 1, ...end });
-  fireEvent.pointerUp(layer, { ...pointer, button: 0, ...end });
-  fireEvent.click(layer, end);
+  await fireEvent.pointerMove(layer, { ...pointer, buttons: 1, ...end });
+  await fireEvent.pointerUp(layer, { ...pointer, button: 0, ...end });
+  await fireEvent.click(layer, end);
 }
 
 async function startDragPicking(): Promise<{
   layer: HTMLElement;
   panel: HTMLElement;
 }> {
-  render(<Landing />);
+  render(() => <Landing />);
   const panel = await waitFor(overlay);
   layOutLanding();
   pointAt(screen.getByRole("button", { name: "Buy" }));
-  fireEvent.click(pickButton(panel));
+  await fireEvent.click(pickButton(panel));
   return { layer: captureLayer(panel), panel };
 }
 
 describe("inspecting a picked element without an override", () => {
   it("shows its typography and its code, and goes back to the list", async () => {
     serveDevRoute();
-    render(<Landing />);
+    render(() => <Landing />);
     const panel = await waitFor(overlay);
 
-    inspect(panel, screen.getByRole("heading", { name: "Welcome" }));
+    await inspect(panel, screen.getByRole("heading", { name: "Welcome" }));
 
     const typography = await within(panel).findByRole("list", {
       name: TYPOGRAPHY_NAME,
@@ -153,7 +162,7 @@ describe("inspecting a picked element without an override", () => {
       within(code).findAllByRole("link", { name: /editor/i })
     ).resolves.toHaveLength(2);
 
-    fireEvent.click(within(panel).getByRole("button", { name: /back/i }));
+    await fireEvent.click(within(panel).getByRole("button", { name: /back/i }));
 
     await expect(
       within(panel).findByRole("button", { name: /Pricing/ })
@@ -163,12 +172,12 @@ describe("inspecting a picked element without an override", () => {
 
 describe("inspecting a picked element that carries an override", () => {
   it("opens the inspector of the override the picked element sits in", async () => {
-    render(<Landing />);
+    render(() => <Landing />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     await within(panel).findByRole("button", { name: /Pricing/ });
 
-    inspect(panel, screen.getByText("Pricing"));
+    await inspect(panel, screen.getByText("Pricing"));
 
     const diff = await within(panel).findByRole("list", { name: /propert/i });
     await expect(within(diff).findByText("text-lg")).resolves.toBeTruthy();
@@ -180,10 +189,10 @@ describe("inspecting a picked element that carries an override", () => {
 
 describe("a picked element without text or that leaves", () => {
   it("says an element renders no text instead of measuring it", async () => {
-    render(<Landing />);
+    render(() => <Landing />);
     const panel = await waitFor(overlay);
 
-    inspect(panel, screen.getByRole("separator"));
+    await inspect(panel, screen.getByRole("separator"));
 
     await within(panel).findByRole("heading", { name: /Landing/ });
     expect(
@@ -193,12 +202,12 @@ describe("a picked element without text or that leaves", () => {
   });
 
   it("goes back to the overview when the picked element leaves the page", async () => {
-    const { rerender } = render(<Landing />);
+    const { rerender } = render(() => <Landing />);
     const panel = await waitFor(overlay);
-    inspect(panel, screen.getByRole("heading", { name: "Welcome" }));
+    await inspect(panel, screen.getByRole("heading", { name: "Welcome" }));
     await within(panel).findByRole("list", { name: TYPOGRAPHY_NAME });
 
-    rerender(<Landing hasHero={false} />);
+    await rerender(() => <Landing hasHero={false} />);
 
     await expect(
       within(panel).findByRole("button", { name: /Pricing/ })
@@ -219,7 +228,7 @@ describe("picking by dragging an area", () => {
   it("picks the element that best fills the area, not its wider parent", async () => {
     const { layer, panel } = await startDragPicking();
 
-    dragAcross(layer, { from: [0, 58], to: [84, 86] });
+    await dragAcross(layer, { from: [0, 58], to: [84, 86] });
 
     expect(within(panel).getByRole("form", { name: /Highlight/ })).toBeTruthy();
   });
@@ -227,7 +236,7 @@ describe("picking by dragging an area", () => {
   it("picks a whole block when the area covers it", async () => {
     const { layer, panel } = await startDragPicking();
 
-    dragAcross(layer, { from: [4, 2], to: [590, 44] });
+    await dragAcross(layer, { from: [4, 2], to: [590, 44] });
 
     expect(within(panel).getByRole("form", { name: /Hero/ })).toBeTruthy();
   });
@@ -235,7 +244,7 @@ describe("picking by dragging an area", () => {
   it("picks nothing when the area covers no element", async () => {
     const { layer, panel } = await startDragPicking();
 
-    dragAcross(layer, { from: [700, 300], to: [800, 400] });
+    await dragAcross(layer, { from: [700, 300], to: [800, 400] });
 
     expect(within(panel).queryByRole("form")).toBeNull();
     expect(within(panel).getByRole("application")).toBeTruthy();
@@ -245,7 +254,7 @@ describe("picking by dragging an area", () => {
     serveDevRoute();
     const { layer, panel } = await startDragPicking();
 
-    dragAcross(layer, { from: [4, 2], shiftKey: true, to: [590, 44] });
+    await dragAcross(layer, { from: [4, 2], shiftKey: true, to: [590, 44] });
 
     await expect(
       within(panel).findByRole("heading", { name: /Hero/ })
@@ -256,17 +265,17 @@ describe("picking by dragging an area", () => {
 
 describe("leaving pick mode", () => {
   it("Escape leaves pick mode without picking", async () => {
-    render(<Landing />);
+    render(() => <Landing />);
     const panel = await waitFor(overlay);
     pointAt(screen.getByRole("heading", { name: "Welcome" }));
     const button = pickButton(panel);
 
-    fireEvent.click(button);
+    await fireEvent.click(button);
     const layer = captureLayer(panel);
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(focusedIn(panel)).toBe(layer);
 
-    fireEvent.keyDown(layer, { key: "Escape" });
+    await fireEvent.keyDown(layer, { key: "Escape" });
 
     expect(within(panel).queryByRole("application")).toBeNull();
     expect(button.getAttribute("aria-pressed")).toBe("false");
@@ -274,12 +283,12 @@ describe("leaving pick mode", () => {
   });
 
   it("pressing the button again leaves pick mode", async () => {
-    render(<Landing />);
+    render(() => <Landing />);
     const panel = await waitFor(overlay);
     const button = pickButton(panel);
 
-    fireEvent.click(button);
-    fireEvent.click(button);
+    await fireEvent.click(button);
+    await fireEvent.click(button);
 
     expect(within(panel).queryByRole("application")).toBeNull();
     expect(button.getAttribute("aria-pressed")).toBe("false");
@@ -288,11 +297,11 @@ describe("leaving pick mode", () => {
   it("keeps the page's own click handlers from firing while picking", async () => {
     const onBuy = vi.fn<() => void>();
     const onPageClick = vi.fn<() => void>();
-    render(<Landing onBuy={onBuy} />);
+    render(() => <Landing onBuy={onBuy} />);
     const panel = await waitFor(overlay);
     document.addEventListener("click", onPageClick);
 
-    inspect(panel, screen.getByRole("button", { name: "Buy" }));
+    await inspect(panel, screen.getByRole("button", { name: "Buy" }));
 
     document.removeEventListener("click", onPageClick);
     expect(onBuy).not.toHaveBeenCalled();

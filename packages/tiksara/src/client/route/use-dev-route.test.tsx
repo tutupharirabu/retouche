@@ -1,6 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -10,6 +9,7 @@ import {
   TIKSARA_VERSION,
   STATUS_MARKER,
 } from "../../protocol";
+import { act, renderHook, waitFor } from "../testing/dom";
 import { network } from "../testing/network";
 import { type DevRouteState, useDevRoute } from "./use-dev-route";
 
@@ -18,11 +18,11 @@ function serverAnswers(answer: () => Response): void {
 }
 
 async function routeFound(): Promise<DevRouteState> {
-  const { result } = renderHook(() => useDevRoute(false));
+  const { result } = renderHook(() => useDevRoute(() => false));
   await waitFor(() => {
-    expect(result.current[0].kind).not.toBe("checking");
+    expect(result[0].value.kind).not.toBe("checking");
   });
-  return result.current[0];
+  return result[0].value;
 }
 
 describe("finding the dev route", () => {
@@ -184,18 +184,18 @@ describe("pairing with the machine running the dev server", () => {
       transcribers: [],
     };
     pairingServer(server);
-    const { result } = renderHook(() => useDevRoute(true));
+    const { result } = renderHook(() => useDevRoute(() => true));
     await waitFor(() => {
-      expect(result.current[0].kind).toBe("ready");
+      expect(result[0].value.kind).toBe("ready");
     });
 
     server.token = "after-restart";
     server.transcribers = ["groq"];
     await act(async () => {
-      await result.current[1]();
+      await result[1]();
     });
 
-    expect(result.current[0]).toMatchObject({
+    expect(result[0].value).toMatchObject({
       status: { transcribers: [{ id: "groq" }] },
     });
   });
@@ -213,16 +213,16 @@ describe("checking the dev route again", () => {
         version: TIKSARA_VERSION,
       })
     );
-    const { result } = renderHook(() => useDevRoute(true));
+    const { result } = renderHook(() => useDevRoute(() => true));
     await waitFor(() => {
-      expect(result.current[0].kind).toBe("ready");
+      expect(result[0].value.kind).toBe("ready");
     });
 
     state = "ready";
     window.dispatchEvent(new Event("focus"));
 
     await waitFor(() => {
-      expect(result.current[0]).toMatchObject({
+      expect(result[0].value).toMatchObject({
         status: { agents: [{ state: "ready" }] },
       });
     });
@@ -239,17 +239,17 @@ describe("checking the dev route again", () => {
         version: TIKSARA_VERSION,
       })
     );
-    const { result } = renderHook(() => useDevRoute(true));
+    const { result } = renderHook(() => useDevRoute(() => true));
     await waitFor(() => {
-      expect(result.current[0].kind).toBe("ready");
+      expect(result[0].value.kind).toBe("ready");
     });
 
     transcribers = [{ id: "groq", name: "Groq", source: "saved" }];
     await act(async () => {
-      await result.current[1]();
+      await result[1]();
     });
 
-    expect(result.current[0]).toMatchObject({ status: { transcribers } });
+    expect(result[0].value).toMatchObject({ status: { transcribers } });
   });
 });
 
@@ -270,11 +270,11 @@ describe("a list of agents sent before every agent answered", () => {
         version: TIKSARA_VERSION,
       });
     });
-    const { result } = renderHook(() => useDevRoute(true));
+    const { result } = renderHook(() => useDevRoute(() => true));
 
     await waitFor(
       () => {
-        expect(result.current[0]).toMatchObject({
+        expect(result[0].value).toMatchObject({
           status: { agents: [{ id: "omp" }] },
         });
       },
@@ -299,17 +299,17 @@ describe("a check that fails once the route was found", () => {
             version: TIKSARA_VERSION,
           })
     );
-    const { result } = renderHook(() => useDevRoute(false));
+    const { result } = renderHook(() => useDevRoute(() => false));
     await waitFor(() => {
-      expect(result.current[0].kind).toBe("ready");
+      expect(result[0].value.kind).toBe("ready");
     });
 
     isFailing = true;
     await act(async () => {
-      await result.current[1]();
+      await result[1]();
     });
 
-    expect(result.current[0].kind).toBe("ready");
+    expect(result[0].value.kind).toBe("ready");
   });
 });
 
@@ -337,18 +337,18 @@ describe("two checks at once", () => {
         return statusOf("vscode");
       })
     );
-    const { result } = renderHook(() => useDevRoute(false));
+    const { result } = renderHook(() => useDevRoute(() => false));
     await waitFor(() => {
       expect(requests).toHaveLength(1);
     });
     await act(async () => {
-      await result.current[1]();
+      await result[1]();
     });
     slow.resolve(null);
     await act(async () => {
       await delay(20);
     });
 
-    expect(result.current[0]).toMatchObject({ status: { editor: "cursor" } });
+    expect(result[0].value).toMatchObject({ status: { editor: "cursor" } });
   });
 });

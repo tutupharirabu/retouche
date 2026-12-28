@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { computed, type ComputedRef, shallowRef, watchEffect } from "vue";
 
 import { type PropertyChange, propertyChanges } from "../../rules/class-diff";
-import type { OverrideInstance } from "../fiber/scan-overrides";
+import type { OverrideInstance } from "../overrides/scan-overrides";
 import {
   measureOverride,
   type OverrideMeasurement,
-} from "../fiber/strip/strip-override";
+} from "../overrides/strip/strip-override";
 import { readSheetGroups } from "../stylesheets/sheet-groups";
 
 interface OverrideChanges {
@@ -19,26 +19,34 @@ interface MeasuredInstance {
 }
 
 export function useOverrideChanges(
-  instance: OverrideInstance,
-  isShown: boolean
-): OverrideChanges {
-  const [measured, setMeasured] = useState<MeasuredInstance | null>(null);
-  useEffect(() => {
-    if (!isShown || measured?.instance === instance) {
+  instance: () => OverrideInstance,
+  isShown: () => boolean
+): ComputedRef<OverrideChanges> {
+  const measured = shallowRef<MeasuredInstance | null>(null);
+
+  watchEffect((onCleanup) => {
+    if (!isShown() || measured.value?.instance === instance()) {
       return;
     }
+    const target = instance();
     const timer = window.setTimeout(() => {
-      setMeasured({ instance, measurement: measureOverride(instance) });
+      measured.value = {
+        instance: target,
+        measurement: measureOverride(target),
+      };
     }, 0);
-    return () => {
+    onCleanup(() => {
       window.clearTimeout(timer);
-    };
-  }, [instance, isShown, measured]);
-  const measurement = measured?.measurement ?? null;
-  const changes = propertyChanges({
-    componentClasses: measurement?.beforeClasses ?? [],
-    overrides: instance.overrides,
-    sheetGroups: readSheetGroups(),
+    });
   });
-  return { changes, measurement };
+
+  return computed<OverrideChanges>(() => {
+    const measurement = measured.value?.measurement ?? null;
+    const changes = propertyChanges({
+      componentClasses: measurement?.beforeClasses ?? [],
+      overrides: instance().overrides,
+      sheetGroups: readSheetGroups(),
+    });
+    return { changes, measurement };
+  });
 }

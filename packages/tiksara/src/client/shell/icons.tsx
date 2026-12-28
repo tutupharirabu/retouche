@@ -1,24 +1,22 @@
-import type { ReactNode } from "react";
+import { view } from "../view/view";
 
 export const SOLID = { fill: "currentColor", stroke: "none" } as const;
 
-export function Svg({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      aria-hidden="true"
-      fill="none"
-      height={16}
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.8"
-      viewBox="0 0 24 24"
-      width={16}
-    >
-      {children}
-    </svg>
-  );
-}
+export const Svg = view<object>("Svg", {}, (_props, { slots }) => () => (
+  <svg
+    aria-hidden="true"
+    fill="none"
+    height={16}
+    stroke="currentColor"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    stroke-width="1.8"
+    viewBox="0 0 24 24"
+    width={16}
+  >
+    {slots.default?.()}
+  </svg>
+));
 
 function Dot({ cx, cy, r }: { cx: number; cy: number; r: number }) {
   return <circle cx={cx} cy={cy} r={r} {...SOLID} />;
@@ -107,14 +105,14 @@ export function DotsIcon() {
     <Svg>
       <path d="M2.75 12C4.9 7.9 8.2 5.25 12 5.25s7.1 2.65 9.25 6.75c-2.15 4.1-5.45 6.75-9.25 6.75S4.9 16.1 2.75 12Z" />
       <circle
-        className="ic-part ic-core"
+        class="ic-part ic-core"
         cx="12"
         cy="12"
         fill="currentColor"
         r="3"
         stroke="none"
       />
-      <path className="ic-part ic-slash" d="m4 4 16 16" />
+      <path class="ic-part ic-slash" d="m4 4 16 16" />
     </Svg>
   );
 }
@@ -122,7 +120,7 @@ export function DotsIcon() {
 export function PinIcon() {
   return (
     <Svg>
-      <g className="ic-part ic-pin">
+      <g class="ic-part ic-pin">
         <circle cx="12" cy="6.75" fill="currentColor" r="3.25" />
         <path d="M12 10v11" />
       </g>
@@ -135,7 +133,7 @@ export function ThemeIcon() {
     <Svg>
       <circle cx="12" cy="12" r="8.25" />
       <path
-        className="ic-part ic-shade"
+        class="ic-part ic-shade"
         d="M12 3.75a8.25 8.25 0 0 1 0 16.5Z"
         {...SOLID}
       />
@@ -158,7 +156,7 @@ export function PickIcon() {
     <Svg>
       <path
         d="M12 7.5H6A2.5 2.5 0 0 0 3.5 10v7.5A2.5 2.5 0 0 0 6 20h8a2.5 2.5 0 0 0 2.5-2.5V12"
-        strokeDasharray="3 2.75"
+        stroke-dasharray="3 2.75"
       />
       <Dot cx={17.5} cy={6.5} r={3.5} />
     </Svg>
@@ -307,9 +305,9 @@ export function OrbMicIcon() {
   return (
     <Svg>
       <path
-        clipRule="evenodd"
+        clip-rule="evenodd"
         d="M12 2.75a3.5 3.5 0 0 1 3.5 3.5v5a3.5 3.5 0 0 1-7 0v-5a3.5 3.5 0 0 1 3.5-3.5Zm-1.4 4.1a.6.6 0 0 0 0 1.2h2.8a.6.6 0 0 0 0-1.2Zm0 2.4a.6.6 0 0 0 0 1.2h2.8a.6.6 0 0 0 0-1.2Z"
-        fillRule="evenodd"
+        fill-rule="evenodd"
         {...SOLID}
       />
       <path d="M5.75 11.25a6.25 6.25 0 0 0 12.5 0M12 17.5v3M9.5 20.5h5" />

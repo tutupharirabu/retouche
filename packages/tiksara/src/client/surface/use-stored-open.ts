@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { computed, shallowRef, type ComputedRef } from "vue";
 import { z } from "zod";
 
 import {
@@ -21,18 +21,20 @@ export interface PanelOpening {
   open: () => void;
 }
 
-export function useStoredOpen(): PanelOpening {
-  const [{ isOpen }, setPanel] = useStoredPreference(STORED_PANEL);
-  const [isRestored, setIsRestored] = useState(isOpen);
-  return {
-    close: () => {
-      setPanel({ isOpen: false });
-      setIsRestored(false);
-    },
-    isOpen,
-    isRestored,
-    open: () => {
-      setPanel({ isOpen: true });
-    },
+export function useStoredOpen(): ComputedRef<PanelOpening> {
+  const panel = useStoredPreference(STORED_PANEL);
+  const isRestored = shallowRef(panel.value.isOpen);
+  const close = (): void => {
+    panel.value = { isOpen: false };
+    isRestored.value = false;
   };
+  const open = (): void => {
+    panel.value = { isOpen: true };
+  };
+  return computed<PanelOpening>(() => ({
+    close,
+    isOpen: panel.value.isOpen,
+    isRestored: isRestored.value,
+    open,
+  }));
 }

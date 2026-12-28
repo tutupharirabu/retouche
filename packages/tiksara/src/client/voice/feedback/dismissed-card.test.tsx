@@ -1,3 +1,7 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { VoiceSession } from "../../../protocol";
+import { UNDO_MS } from "../../shell/undo/use-undo-window";
 import {
   act,
   cleanup,
@@ -5,11 +9,7 @@ import {
   render,
   screen,
   within,
-} from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-
-import type { VoiceSession } from "../../../protocol";
-import { UNDO_MS } from "../../shell/undo/use-undo-window";
+} from "../../testing/dom";
 import {
   fakeVoice,
   voiceFeedback,
@@ -46,16 +46,16 @@ const dismissedSession = {
   feedback: [],
 };
 
-function dismissInPlace() {
+async function dismissInPlace() {
   const fake = fakeVoice({ session: reviewed });
-  const view = render(<VoiceView editor={null} voice={fake.voice} />);
-  fireEvent.click(screen.getByRole("button", { name: DISMISS_NAME }));
-  const show = (session: VoiceSession) => {
-    view.rerender(
+  const view = render(() => <VoiceView editor={null} voice={fake.voice} />);
+  await fireEvent.click(screen.getByRole("button", { name: DISMISS_NAME }));
+  const show = async (session: VoiceSession) => {
+    await view.rerender(() => (
       <VoiceView editor={null} voice={{ ...fake.voice, session }} />
-    );
+    ));
   };
-  show(dismissedSession);
+  await show(dismissedSession);
   return { actions: fake.actions, show };
 }
 
@@ -67,15 +67,15 @@ function cardTitle(name: string): HTMLElement | null {
   return screen.queryByRole("heading", { name });
 }
 
-function wait(ms: number): void {
-  act(() => {
+async function wait(ms: number): Promise<void> {
+  await act(() => {
     vi.advanceTimersByTime(ms);
   });
 }
 
 describe("dismissing a card", () => {
-  it("leaves a Dismissed row in its place, with focus on Undo", () => {
-    const { actions } = dismissInPlace();
+  it("leaves a Dismissed row in its place, with focus on Undo", async () => {
+    const { actions } = await dismissInPlace();
 
     expect(actions.dismiss).toHaveBeenCalledWith("f1");
     expect(cardTitle(TITLE)).toBeNull();
@@ -83,10 +83,10 @@ describe("dismissing a card", () => {
     expect(document.activeElement).toBe(undoButton());
   });
 
-  it("brings the card back on Undo, with focus on its tools", () => {
-    const { actions, show } = dismissInPlace();
-    fireEvent.click(undoButton() ?? document.body);
-    show(reviewed);
+  it("brings the card back on Undo, with focus on its tools", async () => {
+    const { actions, show } = await dismissInPlace();
+    await fireEvent.click(undoButton() ?? document.body);
+    await show(reviewed);
 
     expect(actions.restore).toHaveBeenCalledWith("f1");
     expect(undoButton()).toBeNull();
@@ -98,28 +98,28 @@ describe("dismissing a card", () => {
 });
 
 describe("the Dismissed row", () => {
-  it("goes after a while, but not while the pointer is on it", () => {
+  it("goes after a while, but not while the pointer is on it", async () => {
     vi.useFakeTimers();
-    dismissInPlace();
+    await dismissInPlace();
     const row = screen.getByText(DISMISSED_TEXT).parentElement ?? document.body;
-    act(() => {
+    await act(() => {
       undoButton()?.blur();
     });
-    fireEvent.pointerEnter(row);
-    wait(UNDO_MS);
+    await fireEvent.pointerEnter(row);
+    await wait(UNDO_MS);
 
     expect(undoButton()).toBeTruthy();
 
-    fireEvent.pointerLeave(row);
-    wait(UNDO_MS);
+    await fireEvent.pointerLeave(row);
+    await wait(UNDO_MS);
 
     expect(undoButton()).toBeNull();
     expect(cardTitle(TITLE)).toBeNull();
   });
 
-  it("stays, and the card stays gone, through a run that rewrites the list", () => {
-    const { show } = dismissInPlace();
-    show({
+  it("stays, and the card stays gone, through a run that rewrites the list", async () => {
+    const { show } = await dismissInPlace();
+    await show({
       ...dismissedSession,
       analysis: { ...reviewed.analysis, at: 2 },
       feedback: [

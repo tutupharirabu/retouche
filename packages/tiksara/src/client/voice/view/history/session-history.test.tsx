@@ -1,10 +1,10 @@
-import "../../../testing/instrument";
-import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ENDPOINTS, type VoiceSession } from "../../../../protocol";
 import type { RefreshRoute } from "../../../route/use-dev-route";
+import { fireEvent, render, screen, within } from "../../../testing/dom";
 import { focusedIn } from "../../../testing/layer-page";
+import { view } from "../../../view/view";
 import { COPY_ALL_NAME } from "../../feedback/copy/copy-button";
 import {
   readyRoute,
@@ -32,16 +32,17 @@ const READY = readyRoute();
 const DELETE_SESSION_NAME = "Delete session";
 const CONFIRM_DELETE_NAME = "Delete this session";
 
-function VoicePlace() {
-  const voice = useVoice({
+const VoicePlace = view("VoicePlace", {}, () => {
+  const refreshRoute = vi.fn<RefreshRoute>();
+  const voice = useVoice(() => ({
     components: [],
     isOffered: true,
     isShown: true,
-    refreshRoute: vi.fn<RefreshRoute>(),
+    refreshRoute,
     route: READY,
-  });
-  return <VoiceHarness voice={voice} />;
-}
+  }));
+  return () => <VoiceHarness voice={voice.value} />;
+});
 
 function pastSession(id: string, said: string, startedAt: number) {
   return voiceSession({
@@ -60,7 +61,7 @@ async function showPlace(...sessions: VoiceSession[]): Promise<void> {
   for (const session of sessions) {
     route.server().sessions.set(session.id, session);
   }
-  render(<VoicePlace />);
+  render(() => <VoicePlace />);
   await wait(50);
 }
 
@@ -74,7 +75,7 @@ function historyToggle(): HTMLElement {
 }
 
 async function openHistory(): Promise<HTMLElement[]> {
-  fireEvent.click(historyToggle());
+  await fireEvent.click(historyToggle());
   await wait(50);
   return savedRows();
 }
@@ -88,7 +89,7 @@ function rowSaying(said: string): HTMLElement {
 }
 
 async function openSaying(said: string): Promise<void> {
-  fireEvent.click(
+  await fireEvent.click(
     within(rowSaying(said)).getByRole("button", { name: new RegExp(said) })
   );
   await wait(100);
@@ -115,7 +116,9 @@ describe("reopening a past session", () => {
     await showPlace(HEADER);
     await openHistory();
     await openSaying("the header feels heavy");
-    fireEvent.click(screen.getByRole("button", { name: BACK_TO_START_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: BACK_TO_START_NAME })
+    );
     await wait(50);
 
     expect(screen.queryByText("Fix: the header feels heavy")).toBeNull();
@@ -138,12 +141,12 @@ describe("a saved session that can't open right away", () => {
       "button",
       { name: /the save button is grey/ }
     );
-    fireEvent.click(
+    await fireEvent.click(
       within(rowSaying("the header feels heavy")).getByRole("button", {
         name: /the header feels heavy/,
       })
     );
-    fireEvent.click(other);
+    await fireEvent.click(other);
     await wait(200);
 
     expect(screen.getByText("Fix: the header feels heavy")).toBeTruthy();
@@ -181,10 +184,10 @@ describe("deleting from the history", () => {
     await showPlace(HEADER, BUTTON);
     await openHistory();
     const row = rowSaying("the header feels heavy");
-    fireEvent.click(
+    await fireEvent.click(
       within(row).getByRole("button", { name: DELETE_SESSION_NAME })
     );
-    fireEvent.click(within(row).getByRole("button", { name: KEEP_NAME }));
+    await fireEvent.click(within(row).getByRole("button", { name: KEEP_NAME }));
     await wait(50);
 
     expect(route.server().sessions.size).toBe(2);
@@ -200,14 +203,14 @@ describe("a delete on its way", () => {
     await showPlace(HEADER, BUTTON);
     await openHistory();
     const row = rowSaying("the header feels heavy");
-    fireEvent.click(
+    await fireEvent.click(
       within(row).getByRole("button", { name: DELETE_SESSION_NAME })
     );
     const confirm = within(row).getByRole("button", {
       name: CONFIRM_DELETE_NAME,
     });
-    fireEvent.click(confirm);
-    fireEvent.click(confirm);
+    await fireEvent.click(confirm);
+    await fireEvent.click(confirm);
     expect(within(row).queryByRole("button", { name: KEEP_NAME })).toBeNull();
     await wait(50);
 
@@ -228,10 +231,10 @@ describe("a deleted session", () => {
     await showPlace(HEADER, BUTTON);
     await openHistory();
     const row = rowSaying("the header feels heavy");
-    fireEvent.click(
+    await fireEvent.click(
       within(row).getByRole("button", { name: DELETE_SESSION_NAME })
     );
-    fireEvent.click(
+    await fireEvent.click(
       within(row).getByRole("button", { name: CONFIRM_DELETE_NAME })
     );
     await wait(50);
@@ -246,10 +249,10 @@ describe("a deleted session", () => {
     await openSaying("the header feels heavy");
     await openHistory();
     const row = rowSaying("the header feels heavy");
-    fireEvent.click(
+    await fireEvent.click(
       within(row).getByRole("button", { name: DELETE_SESSION_NAME })
     );
-    fireEvent.click(
+    await fireEvent.click(
       within(row).getByRole("button", { name: CONFIRM_DELETE_NAME })
     );
     await wait(50);
@@ -288,7 +291,7 @@ describe("the history list", () => {
     expect(screen.getByRole("alert")).toBeTruthy();
 
     route.server().comeBack();
-    fireEvent.click(screen.getByRole("button", { name: TRY_AGAIN_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: TRY_AGAIN_NAME }));
     await wait(50);
 
     expect(screen.queryByRole("alert")).toBeNull();
@@ -307,7 +310,9 @@ describe("a history still loading, or left empty", () => {
     expect(savedRows()).toHaveLength(0);
     expect(screen.queryByRole("alert")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: BACK_TO_SESSION_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: BACK_TO_SESSION_NAME })
+    );
 
     expect(screen.getByText("Fix: the header feels heavy")).toBeTruthy();
   });

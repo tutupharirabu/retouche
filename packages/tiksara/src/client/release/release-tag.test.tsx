@@ -1,13 +1,7 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  waitFor,
-  within,
-} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { TIKSARA_VERSION } from "../../protocol";
+import { cleanup, fireEvent, render, waitFor, within } from "../testing/dom";
 import {
   byWholeText,
   captureClipboard,
@@ -23,9 +17,9 @@ afterEach(() => {
 });
 
 async function openPanel(): Promise<HTMLElement> {
-  render(<Page />);
+  render(() => <Page />);
   const panel = await waitFor(overlay);
-  fireEvent.click(openButton(panel));
+  await fireEvent.click(openButton(panel));
   return panel;
 }
 
@@ -44,7 +38,7 @@ describe("the Tiksara release in the panel", () => {
     const writeText = captureClipboard();
     const panel = await openPanel();
 
-    fireEvent.click(
+    await fireEvent.click(
       await within(panel).findByRole("button", { name: /update to 9\.0\.0/i })
     );
 

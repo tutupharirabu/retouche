@@ -1,14 +1,6 @@
-import {
-  fireEvent,
-  getDefaultNormalizer,
-  type MatcherFunction,
-  render,
-  waitFor,
-  within,
-} from "@testing-library/react";
 import { http } from "msw";
-import type { ReactNode } from "react";
 import { type Mock, onTestFinished, vi } from "vitest";
+import type { VNodeChild } from "vue";
 
 import {
   ENDPOINTS,
@@ -16,7 +8,17 @@ import {
   ROUTE_BASE,
   STATUS_MARKER,
 } from "../../protocol";
+import { writeVueSite } from "../../source/vue-site";
 import Layer from "../layer";
+import { view } from "../view/view";
+import {
+  fireEvent,
+  getDefaultNormalizer,
+  type MatcherFunction,
+  render,
+  waitFor,
+  within,
+} from "./dom";
 import { network } from "./network";
 
 const LENSES_NAME = /filter/i;
@@ -30,41 +32,51 @@ const MAPPED_LINES = 400;
 
 export const config = { components: ["Text"] };
 
-export function Text({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string | undefined;
-}) {
-  return <p className={`text-sm ${className ?? ""}`.trim()}>{children}</p>;
+/** Marks a tag as written at `line` of `fileName`, as the build marks every tag of a template. */
+export function writtenAt(line: number, fileName = "/repo/src/layer-page.tsx") {
+  const site = writeVueSite({ column: 1, fileName, line });
+  return {
+    onVnodeBeforeUnmount: Object.assign(() => {}, { toString: () => site }),
+  };
 }
 
-export function Page({
-  hasVoice = false,
-  headline,
-  rememberDotVisibility = true,
-  version,
-}: {
+export const Text = view("Text", {}, (_props, { slots }) => () => (
+  <p class="text-sm" {...writtenAt(3)}>
+    {slots.default?.()}
+  </p>
+));
+
+interface PageProps {
   hasVoice?: boolean;
   headline?: string;
   rememberDotVisibility?: boolean;
   version?: number;
-}) {
-  return (
+}
+
+export const Page = view<PageProps>(
+  "Page",
+  {
+    hasVoice: null,
+    headline: null,
+    rememberDotVisibility: null,
+    version: null,
+  },
+  (props) => () => (
     <>
-      <Text className={headline} key={version}>
+      <Text class={props.headline} key={props.version ?? 0} {...writtenAt(12)}>
         Pricing
       </Text>
-      <Text className="font-bold">Plans</Text>
+      <Text class="font-bold" {...writtenAt(16)}>
+        Plans
+      </Text>
       <Layer
         config={config}
-        rememberDotVisibility={rememberDotVisibility}
-        voice={hasVoice}
+        rememberDotVisibility={props.rememberDotVisibility ?? true}
+        voice={props.hasVoice ?? false}
       />
     </>
-  );
-}
+  )
+);
 
 export function overlay(): HTMLElement {
   const root = document
@@ -109,21 +121,24 @@ export function pointAt(element: Element): void {
   });
 }
 
-export async function startPicking(page: ReactNode): Promise<{
+export async function startPicking(page: () => VNodeChild): Promise<{
   layer: HTMLElement;
   panel: HTMLElement;
 }> {
   render(page);
   const panel = await waitFor(overlay);
-  fireEvent.click(pickButton(panel));
+  await fireEvent.click(pickButton(panel));
   const layer = within(panel).getByRole("application", { name: PICK_NAME });
   return { layer, panel };
 }
 
-export function clickOn(layer: HTMLElement, element: Element): void {
+export async function clickOn(
+  layer: HTMLElement,
+  element: Element
+): Promise<void> {
   pointAt(element);
-  fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
-  fireEvent.click(layer, { clientX: 10, clientY: 10 });
+  await fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
+  await fireEvent.click(layer, { clientX: 10, clientY: 10 });
 }
 
 export function codeStep(panel: HTMLElement, name: RegExp): HTMLElement {

@@ -104,7 +104,7 @@ export interface VoiceFeed {
   subscribe: (listener: () => void) => () => void;
 }
 
-/** What every recorder does, on localhost and on a deployed site. */
+/** What every recorder does. */
 export interface RecorderActions {
   loadShot: (shotId: string) => Promise<string | null>;
   newSession: () => void;

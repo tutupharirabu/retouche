@@ -1,8 +1,7 @@
-import "../../testing/instrument";
-import { act, cleanup, fireEvent } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { elementLabel } from "../../../protocol";
+import { act, cleanup, fireEvent } from "../../testing/dom";
 import { isAnyoneListening, listening } from "./testing/voice-browser";
 import { passages } from "./testing/voice-listening";
 import {
@@ -38,8 +37,8 @@ async function loadPageWith(stored: [string, string][]): Promise<void> {
 }
 
 async function reload(): Promise<void> {
-  act(() => {
-    fireEvent(window, new Event("pagehide"));
+  await act(async () => {
+    await fireEvent(window, new Event("pagehide"));
   });
   await loadPageWith(storedByTheTab());
 }

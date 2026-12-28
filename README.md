@@ -14,7 +14,7 @@ Building with React? Use [the original Retouche by Damien Schneider](https://git
 
 ## Requirements
 
-Vue 3 with Vite, or Nuxt on its default Vite builder. Tiksara was tried on Vue 3.5 and Nuxt 4. It reads fields Vue keeps for itself, so another version may need a fix.
+Vue 3.5 or later 3.x with Vite, or Nuxt on its default Vite builder. Tiksara was tried on Vue 3.5 and Nuxt 4. It reads fields Vue keeps for itself, so another version may need a fix.
 
 ## Install
 
@@ -33,7 +33,7 @@ Then, in your app:
 npm install -D /path/to/tiksara/packages/tiksara/tiksara.tgz
 ```
 
-The overlay draws itself with React, in a root of its own, so npm installs React next to it. Your app doesn't use it, and neither reaches your production build when you mount the overlay as shown below.
+The overlay draws itself with the Vue your app already has, in an app of its own. It doesn't reach your production build when you mount it as shown below.
 
 To have a coding agent do the setup, run `bun run --silent prompt` in the clone and paste what it prints into your agent.
 
@@ -132,7 +132,6 @@ What it can't do yet is in [Limits](docs/how-it-works.md#limits).
 | [Voice sessions](docs/voice.md) | Record feedback by voice, have an agent apply it as you talk, and set up writers and speech-to-text |
 | [Configuration](docs/configuration.md) | Look up every config field, dev server option and security header |
 | [How it works](docs/how-it-works.md) | See how overrides are detected and measured in Vue, and the limits |
-| [Recording on a deployed site](docs/live.md) | See why this feature isn't available for Vue yet |
 | [Contributing](CONTRIBUTING.md) | See the commands and find your way around the repository |
 
 ## License

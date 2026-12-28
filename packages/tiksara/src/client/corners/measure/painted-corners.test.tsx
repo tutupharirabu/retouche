@@ -1,6 +1,4 @@
-import "../../testing/instrument";
-import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   addPageSheet,
@@ -11,6 +9,7 @@ import {
   placeAt,
   placeChip,
 } from "../../testing/corner-page";
+import { render } from "../../testing/dom";
 import { measureCorners } from "./measure-corners";
 
 const CHIP_PLACE = { height: 32, left: 12, top: 12, width: 80 };
@@ -19,21 +18,19 @@ const MISFIT = {
   misfit: { corner: "top-left", radius: 10, wanted: { x: 2, y: 2 } },
 };
 
-afterEach(cleanup);
-
 function renderBareButton(className: string) {
-  const view = render(
+  const view = render(() => (
     <Card>
-      <Button className={className} radius={10} style={UNPAINTED} />
+      <Button class={className} radius={10} style={UNPAINTED} />
     </Card>
-  );
+  ));
   view.getByTestId("button").dataset.state = "inactive";
   placeChip(view, CARD_PLACE, CHIP_PLACE);
 }
 
 describe("controls that draw no edge", () => {
   it("leaves an icon at the edge of a pill chip in a card alone, when the chip paints nothing", () => {
-    const view = render(
+    const view = render(() => (
       <Card>
         <button
           data-testid="button"
@@ -44,7 +41,7 @@ describe("controls that draw no edge", () => {
           Self-review
         </button>
       </Card>
-    );
+    ));
     placeChip(view, CARD_PLACE, { height: 24, left: 12, top: 12, width: 120 });
     placeAt(view.getByTestId("icon"), {
       height: 16,
@@ -62,13 +59,13 @@ describe("controls that draw no edge", () => {
   });
 
   it("leaves a link that paints nothing in any state alone", () => {
-    const view = render(
+    const view = render(() => (
       <Card>
         <a data-testid="button" href="/plans">
           Plans
         </a>
       </Card>
-    );
+    ));
     placeChip(view, CARD_PLACE, { height: 20, left: 4, top: 4, width: 60 });
     expect(measureCorners(cornerConfig)).toStrictEqual([]);
   });
@@ -125,11 +122,11 @@ describe("controls that draw only an edge", () => {
     ["a border", { border: "1px solid rgb(0, 0, 0)" }],
     ["a shadow", { boxShadow: "0 1px 2px rgb(0 0 0 / 0.1)" }],
   ])("reports a chip drawn by %s alone", (_edge, edge) => {
-    const view = render(
+    const view = render(() => (
       <Card>
         <Button radius={10} style={{ ...UNPAINTED, ...edge }} />
       </Card>
-    );
+    ));
     placeChip(view, CARD_PLACE, CHIP_PLACE);
     expect(measureCorners(cornerConfig)).toMatchObject([MISFIT]);
   });
@@ -156,15 +153,15 @@ describe("stylesheets served from another origin", () => {
 
   it("still measures what they paint at rest", () => {
     addCrossOriginSheet(".solid { background-color: rgb(240, 240, 240) }");
-    const view = render(
+    const view = render(() => (
       <Card>
         <Button
-          className="solid"
+          class="solid"
           radius={10}
           style={{ backgroundColor: undefined }}
         />
       </Card>
-    );
+    ));
     placeChip(view, CARD_PLACE, CHIP_PLACE);
     expect(measureCorners(cornerConfig)).toMatchObject([MISFIT]);
   });

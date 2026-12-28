@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { computed, type ComputedRef, type Ref, shallowRef } from "vue";
 
 import type { Corner, Point } from "../../rules/corner-fit";
 import {
@@ -15,6 +15,9 @@ import {
 import { type ClipCache, isCovered, visibleBox } from "../dots/visible-box";
 import { presence } from "../motion/presence";
 import { useHeldWhileHovered } from "../shell/hover-target";
+import { afterRender } from "../view/after-render";
+import { attached } from "../view/attached";
+import { view } from "../view/view";
 import { keyOf, pairOf, wantOf } from "./corner-text";
 import type { CornerFinding } from "./measure/measure-corners";
 
@@ -97,103 +100,116 @@ function keepUnchanged(
 }
 
 function useCornerPoints(
-  corners: CornerFinding[],
-  layerRef: RefObject<HTMLElement | null>
-): CornerPoint[] {
-  const [points, setPoints] = useState<CornerPoint[]>([]);
-  const published = useRef(points);
-  useEffect(() => {
-    const update = () => {
-      const layer = layerRef.current;
-      if (!layer) {
-        return;
-      }
-      const befores = published.current;
-      const next = keepUnchanged(
-        befores,
-        pointsOf(corners, layer.getBoundingClientRect())
-      );
-      if (
-        next.length !== befores.length ||
-        next.some((point, index) => point !== befores[index])
-      ) {
-        published.current = next;
-        setPoints(next);
-      }
-    };
-    update();
-    return onSettledLayoutChange(update);
-  }, [corners, layerRef]);
-  return points;
+  corners: () => CornerFinding[],
+  layerRef: Readonly<Ref<HTMLElement | null>>
+): ComputedRef<CornerPoint[]> {
+  const points = shallowRef<CornerPoint[]>([]);
+  let published: CornerPoint[] = [];
+
+  afterRender(
+    () => [corners(), layerRef] as const,
+    ([currentCorners, layer]) => {
+      const update = () => {
+        const layerElement = layer.value;
+        if (!layerElement) {
+          return;
+        }
+        const befores = published;
+        const next = keepUnchanged(
+          befores,
+          pointsOf(currentCorners, layerElement.getBoundingClientRect())
+        );
+        if (
+          next.length !== befores.length ||
+          next.some((point, index) => point !== befores[index])
+        ) {
+          published = next;
+          points.value = next;
+        }
+      };
+      update();
+      return onSettledLayoutChange(update);
+    }
+  );
+
+  return computed(() => points.value);
 }
 
-function CornerDot({
-  isOut,
-  isPressed,
-  onInspect,
-  point,
-}: {
+interface CornerDotProps {
   isOut: boolean;
   isPressed: boolean;
   onInspect: (element: Element) => void;
   point: CornerPoint;
-}) {
-  const { finding } = point;
-  const [place, hover] = useHeldWhileHovered(point);
-  return (
-    <button
-      aria-label={`${pairOf(finding)} ${wantOf(finding)}`}
-      aria-pressed={isPressed}
-      className="dt-dot"
-      data-aim={place.aim}
-      data-out={isOut}
-      inert={isOut}
-      onClick={() => {
-        onInspect(finding.element);
-      }}
-      {...hover}
-      ref={presence}
-      style={{ translate: `${place.x}px ${place.y}px` }}
-      type="button"
-    >
-      <DotArrow seed={keyOf(finding)} />
-      <svg
-        aria-hidden="true"
-        className="dt-dot-pin"
-        fill="none"
-        height={14}
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth={1.6}
-        viewBox="0 0 14 14"
-        width={14}
-      >
-        <path d="M2 12V8a6 6 0 0 1 6-6h4M6 12V8a2 2 0 0 1 2-2h4" />
-      </svg>
-    </button>
-  );
 }
 
-export function CornerDots({
-  corners,
-  inspected,
-  layerRef,
-  onInspect,
-}: {
+const CornerDot = view<CornerDotProps>(
+  "CornerDot",
+  { isOut: null, isPressed: null, onInspect: null, point: null },
+  (props) => {
+    const [place, hover] = useHeldWhileHovered(() => props.point);
+    return () => {
+      const { finding } = place.value;
+      return (
+        <button
+          aria-label={`${pairOf(finding)} ${wantOf(finding)}`}
+          aria-pressed={props.isPressed}
+          class="dt-dot"
+          data-aim={place.value.aim}
+          data-out={props.isOut}
+          inert={props.isOut}
+          onClick={() => {
+            props.onInspect(finding.element);
+          }}
+          {...hover}
+          {...attached(presence)}
+          style={{ translate: `${place.value.x}px ${place.value.y}px` }}
+          type="button"
+        >
+          <DotArrow seed={keyOf(finding)} />
+          <svg
+            aria-hidden="true"
+            class="dt-dot-pin"
+            fill="none"
+            height={14}
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width={1.6}
+            viewBox="0 0 14 14"
+            width={14}
+          >
+            <path d="M2 12V8a6 6 0 0 1 6-6h4M6 12V8a2 2 0 0 1 2-2h4" />
+          </svg>
+        </button>
+      );
+    };
+  }
+);
+
+interface CornerDotsProps {
   corners: CornerFinding[];
   inspected: Element | null;
-  layerRef: RefObject<HTMLElement | null>;
+  layerRef: Readonly<Ref<HTMLElement | null>>;
   onInspect: (element: Element) => void;
-}) {
-  const points = useCornerPoints(corners, layerRef);
-  const isScrolling = useIsScrolling();
-  return points.map((point) => (
-    <CornerDot
-      isOut={point.isCovered || isScrolling(point.finding.element)}
-      isPressed={point.finding.element === inspected}
-      key={keyOf(point.finding)}
-      onInspect={onInspect}
-      point={point}
-    />
-  ));
 }
+
+export const CornerDots = view<CornerDotsProps>(
+  "CornerDots",
+  { corners: null, inspected: null, layerRef: null, onInspect: null },
+  (props) => {
+    const points = useCornerPoints(() => props.corners, props.layerRef);
+    const isScrolling = useIsScrolling();
+    return () => (
+      <>
+        {points.value.map((point) => (
+          <CornerDot
+            isOut={point.isCovered || isScrolling.value(point.finding.element)}
+            isPressed={point.finding.element === props.inspected}
+            key={keyOf(point.finding)}
+            onInspect={props.onInspect}
+            point={point}
+          />
+        ))}
+      </>
+    );
+  }
+);

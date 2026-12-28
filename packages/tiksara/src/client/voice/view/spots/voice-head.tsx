@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import type { VNodeChild } from "vue";
 
 import type { Crumb } from "../../../panel/panel-head";
 import { HistoryIcon } from "../../../shell/icons";
 import type { VoiceSpot } from "../../../use-layer-navigation";
+import { view } from "../../../view/view";
 import { PHASE_TRAITS, type Recorder } from "../../voice";
 import { dayAndTime, useNow } from "../history/time-ago";
 
@@ -20,65 +21,70 @@ function hasSaid(voice: Recorder): boolean {
   return voice.session !== null && voice.session.passages.length > 0;
 }
 
-function VoiceTitle({ spot, voice }: { spot: VoiceSpot; voice: Recorder }) {
-  if (spot === "history") {
-    return SESSIONS_NAME;
-  }
-  const { session } = voice;
-  if (session === null || !hasSaid(voice)) {
-    return NEW_SESSION_NAME;
-  }
-  return <SessionDay at={session.startedAt} />;
-}
-
-function SessionDay({ at }: { at: number }) {
+const SessionDay = view<{ at: number }>("SessionDay", { at: null }, (props) => {
   const now = useNow();
-  return (
-    <time className="dt-voice-day" dateTime={new Date(at).toISOString()}>
-      {dayAndTime(at, now)}
+  return () => (
+    <time class="dt-voice-day" datetime={new Date(props.at).toISOString()}>
+      {dayAndTime(props.at, now.value)}
     </time>
   );
-}
+});
 
-function VoiceHeadTools({
-  onSpot,
-  spot,
-  tool,
-  voice,
-}: {
+const VoiceTitle = view<{ spot: VoiceSpot; voice: Recorder }>(
+  "VoiceTitle",
+  { spot: null, voice: null },
+  (props) => () => {
+    const { spot, voice } = props;
+    if (spot === "history") {
+      return SESSIONS_NAME;
+    }
+    const { session } = voice;
+    if (session === null || !hasSaid(voice)) {
+      return NEW_SESSION_NAME;
+    }
+    return <SessionDay at={session.startedAt} />;
+  }
+);
+
+const VoiceHeadTools = view<{
   onSpot: (spot: VoiceSpot) => void;
   spot: VoiceSpot;
-  tool: ReactNode;
+  tool: () => VNodeChild;
   voice: Recorder;
-}) {
-  if (spot !== "session") {
-    return null;
+}>(
+  "VoiceHeadTools",
+  { onSpot: null, spot: null, tool: null, voice: null },
+  (props) => () => {
+    const { onSpot, spot, tool, voice } = props;
+    if (spot !== "session") {
+      return null;
+    }
+    const { phase } = voice;
+    // The start screen spells Sessions out; inside a session the icon stands alone beside the date.
+    const isNamed = !hasSaid(voice);
+    return (
+      <span class="dt-crumb-tools">
+        {!PHASE_TRAITS[phase].isUnderway && (
+          <button
+            aria-label={SESSIONS_NAME}
+            class={isNamed ? "dt-voice-picker" : "icon-btn"}
+            onClick={() => {
+              onSpot("history");
+            }}
+            title={SESSIONS_NAME}
+            type="button"
+          >
+            <HistoryIcon />
+            {isNamed && (
+              <span class="dt-voice-picker-label">{SESSIONS_NAME}</span>
+            )}
+          </button>
+        )}
+        {tool()}
+      </span>
+    );
   }
-  const { phase } = voice;
-  // The start screen spells Sessions out; inside a session the icon stands alone beside the date.
-  const isNamed = !hasSaid(voice);
-  return (
-    <span className="dt-crumb-tools">
-      {!PHASE_TRAITS[phase].isUnderway && (
-        <button
-          aria-label={SESSIONS_NAME}
-          className={isNamed ? "dt-voice-picker" : "icon-btn"}
-          onClick={() => {
-            onSpot("history");
-          }}
-          title={SESSIONS_NAME}
-          type="button"
-        >
-          <HistoryIcon />
-          {isNamed && (
-            <span className="dt-voice-picker-label">{SESSIONS_NAME}</span>
-          )}
-        </button>
-      )}
-      {tool}
-    </span>
-  );
-}
+);
 
 function startBack(
   voice: Recorder,
@@ -101,7 +107,7 @@ export function voiceCrumb(options: {
   onSpot: (spot: VoiceSpot) => void;
   spot: VoiceSpot;
   /** Shown beside Sessions while the session is. */
-  tool: ReactNode;
+  tool: () => VNodeChild;
   voice: Recorder;
 }): Crumb {
   const { onBack, onSpot, tool, voice } = options;
@@ -114,8 +120,8 @@ export function voiceCrumb(options: {
     isError: false,
     stepper: null,
     tab: "session",
-    title: <VoiceTitle spot={spot} voice={voice} />,
-    tools: (
+    title: () => <VoiceTitle spot={spot} voice={voice} />,
+    tools: () => (
       <VoiceHeadTools onSpot={onSpot} spot={spot} tool={tool} voice={voice} />
     ),
   };

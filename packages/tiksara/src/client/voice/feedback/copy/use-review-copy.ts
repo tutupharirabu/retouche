@@ -1,3 +1,5 @@
+import type { ComputedRef } from "vue";
+
 import type { ReviewItem } from "../../../../voice/review-items";
 import type { Voice } from "../../voice";
 import { composeFigure } from "../figure/figure-compose";
@@ -51,6 +53,6 @@ async function textWithFigures(
 }
 
 /** Copies the feedback of a session, each with its marked screenshot saved in the project's folder. */
-export function useReviewCopy(voice: Voice): Copier {
-  return useCopier(async (request) => await textWithFigures(request, voice));
+export function useReviewCopy(voice: () => Voice): ComputedRef<Copier> {
+  return useCopier(async (request) => await textWithFigures(request, voice()));
 }

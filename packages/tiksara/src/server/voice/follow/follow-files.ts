@@ -1,5 +1,5 @@
 import { readdir, readFile, rm } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 
 import { z } from "zod";
 
@@ -8,11 +8,7 @@ import {
   followCardSchema,
   followModeSchema,
 } from "../../../voice/follow-cards";
-import {
-  isLiveName,
-  readSessionFile,
-  sessionChangedAt,
-} from "../session-store";
+import { readSessionFile, sessionChangedAt } from "../session-store";
 import { replacePrivateFile } from "../user-folders";
 
 const FOLLOW_FILE = "follow.json";
@@ -168,17 +164,6 @@ async function storedSessions(projectFolder: string): Promise<StoredSession[]> {
   return stored.filter((session) => session !== null);
 }
 
-function isRecordedLive({ folder }: StoredSession): boolean {
-  return isLiveName(basename(folder));
-}
-
-async function storedDevSessions(
-  projectFolder: string
-): Promise<StoredSession[]> {
-  const stored = await storedSessions(projectFolder);
-  return stored.filter((session) => !isRecordedLive(session));
-}
-
 // One session file that can't be read must not hide the sessions before it.
 async function firstReadable(
   stored: readonly StoredSession[]
@@ -217,36 +202,13 @@ async function followedDevSession(
   return newest !== null && (await isFeedOpen(newest)) ? newest : null;
 }
 
-// A session gets its follow file when it is put in "follow", so one that was only imported is never
-// even read. One whose feed closed is back once it is written again: more was said or approved.
-async function openLiveSession({
-  changedAt,
-  folder,
-}: StoredSession): Promise<OpenSession | null> {
-  const follow = await readFollow(folder);
-  const isOpen =
-    follow !== null &&
-    (follow.closedAt === null || changedAt > follow.closedAt);
-  const session = isOpen ? await readSessionFile(folder) : null;
-  return session?.live === "follow" ? { changedAt, session } : null;
-}
-
-/**
- * The sessions with an open feed, last changed first: at most one recorded in
- * development, and every one recorded in production that is in "follow".
- */
+/** The development session with an open feed, if there is one. */
 export async function followedSessions(
   projectFolder: string
 ): Promise<VoiceSession[]> {
   const stored = await storedSessions(projectFolder);
-  const found = await Promise.all([
-    followedDevSession(stored.filter((session) => !isRecordedLive(session))),
-    ...stored.filter(isRecordedLive).map(openLiveSession),
-  ]);
-  return found
-    .filter((open) => open !== null)
-    .toSorted((first, second) => second.changedAt - first.changedAt)
-    .map(({ session }) => session);
+  const found = await followedDevSession(stored);
+  return found === null ? [] : [found.session];
 }
 
 /**
@@ -258,7 +220,7 @@ export async function openEndedFeed(
   projectFolder: string,
   id: string
 ): Promise<void> {
-  const newest = await firstReadable(await storedDevSessions(projectFolder));
+  const newest = await firstReadable(await storedSessions(projectFolder));
   if (newest?.session.id !== id || newest.session.endedAt === null) {
     return;
   }

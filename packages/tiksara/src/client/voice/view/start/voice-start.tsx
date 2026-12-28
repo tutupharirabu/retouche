@@ -1,6 +1,7 @@
-import { type ReactNode, useId } from "react";
+import { type VNodeChild, useId } from "vue";
 
 import { InfoTip } from "../../../shell/info-tip";
+import { view } from "../../../view/view";
 import { PHASE_TRAITS, type Recorder } from "../../voice";
 import { StartPicture } from "./start-picture";
 
@@ -22,39 +23,50 @@ export function showsStart({
   return !PHASE_TRAITS[phase].isUnderway && !hasPassages;
 }
 
-function SessionKeeps({ keeps: { detail, items, place } }: { keeps: Keeps }) {
-  const tipId = useId();
-  return (
-    <div className="dt-voice-keeps">
-      <ul aria-describedby={tipId} aria-label={KEEPS_NAME}>
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-      <p className="dt-voice-kept">
-        {place}
-        <InfoTip about="where the session is kept" id={tipId}>
-          {detail}
-        </InfoTip>
-      </p>
-    </div>
-  );
+const SessionKeeps = view<{ keeps: Keeps }>(
+  "SessionKeeps",
+  { keeps: null },
+  (props) => {
+    const tipId = useId();
+    return () => {
+      const { detail, items, place } = props.keeps;
+      return (
+        <div class="dt-voice-keeps">
+          <ul aria-describedby={tipId} aria-label={KEEPS_NAME}>
+            {items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <p class="dt-voice-kept">
+            {place}
+            <InfoTip about="where the session is kept" id={tipId}>
+              {detail}
+            </InfoTip>
+          </p>
+        </div>
+      );
+    };
+  }
+);
+
+interface VoiceStartProps {
+  keeps: Keeps;
+  note?: () => VNodeChild;
 }
 
-export function VoiceStart({
-  keeps,
-  note,
-}: {
-  keeps: Keeps;
-  note?: ReactNode;
-}) {
-  return (
-    <div className="dt-voice-start">
-      <div className="dt-voice-empty">
-        <StartPicture />
-        {note}
-        <SessionKeeps keeps={keeps} />
+export const VoiceStart = view<VoiceStartProps>(
+  "VoiceStart",
+  { keeps: null, note: null },
+  (props) => () => {
+    const { keeps, note } = props;
+    return (
+      <div class="dt-voice-start">
+        <div class="dt-voice-empty">
+          <StartPicture />
+          {note?.()}
+          <SessionKeeps keeps={keeps} />
+        </div>
       </div>
-    </div>
-  );
-}
+    );
+  }
+);

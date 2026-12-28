@@ -1,18 +1,10 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-
-import { z } from "zod";
 
 const PACKAGES = "packages";
 const MAX_FILES = 8;
 const TEST_FILE = /\.test\.tsx?$/u;
 const GENERIC_NAME = /^(?:utils?|helpers?)\./u;
-
-const PACKAGE_MANIFEST = "packages/tiksara/package.json";
-const BABEL_7 = /^[\^~]?7\./u;
-const manifestSchema = z.object({
-  devDependencies: z.object({ "@babel/core": z.string() }),
-});
 
 function sourceFolders(): string[] {
   return readdirSync(PACKAGES)
@@ -44,22 +36,7 @@ function structureProblems(folder: string): string[] {
   return [...genericNames, ...crowded, ...nested];
 }
 
-function manifestProblems(): string[] {
-  const manifest = manifestSchema.parse(
-    JSON.parse(readFileSync(PACKAGE_MANIFEST, "utf-8"))
-  );
-  const babel = manifest.devDependencies["@babel/core"];
-  return BABEL_7.test(babel)
-    ? []
-    : [
-        `${PACKAGE_MANIFEST}: @babel/core stays on 7: on Babel 8 the React Compiler skips every component with a destructured default`,
-      ];
-}
-
-const problems = [
-  ...sourceFolders().flatMap((folder) => structureProblems(folder)),
-  ...manifestProblems(),
-];
+const problems = sourceFolders().flatMap((folder) => structureProblems(folder));
 for (const problem of problems) {
   console.error(problem);
 }

@@ -1,8 +1,7 @@
-import "../../testing/instrument";
-import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { WIDGET_MARKER } from "../../shell/widget-events";
+import { screen } from "../../testing/dom";
 import {
   denyMicrophone,
   isAnyoneListening,

@@ -1,5 +1,6 @@
 import { TIKSARA_PACKAGE, TIKSARA_VERSION } from "../../protocol";
 import { PromptButton } from "../shell/prompt-button";
+import { view } from "../view/view";
 
 const RELEASE_NOTES_URL =
   "https://github.com/tutupharirabu/tiksara/releases/tag/v";
@@ -12,21 +13,30 @@ function updatePrompt(update: string): string {
   ].join(" ");
 }
 
-export function ReleaseTag({ update }: { update: string | null }) {
-  return (
-    <span className="dt-crumb-tools">
-      {update === null ? (
-        <span className="dt-version">
-          <span className="dt-sr-only">Tiksara </span>v{TIKSARA_VERSION}
-        </span>
-      ) : (
-        <PromptButton
-          text={updatePrompt(update)}
-          title={`Copy a prompt for your agent: update Tiksara from ${TIKSARA_VERSION} to ${update}`}
-        >
-          Update to {update}
-        </PromptButton>
-      )}
-    </span>
-  );
+interface ReleaseTagProps {
+  update: string | null;
 }
+
+export const ReleaseTag = view<ReleaseTagProps>(
+  "ReleaseTag",
+  { update: null },
+  (props) => () => {
+    const { update } = props;
+    return (
+      <span class="dt-crumb-tools">
+        {update === null ? (
+          <span class="dt-version">
+            <span class="dt-sr-only">Tiksara </span>v{TIKSARA_VERSION}
+          </span>
+        ) : (
+          <PromptButton
+            text={updatePrompt(update)}
+            title={`Copy a prompt for your agent: update Tiksara from ${TIKSARA_VERSION} to ${update}`}
+          >
+            Update to {update}
+          </PromptButton>
+        )}
+      </span>
+    );
+  }
+);

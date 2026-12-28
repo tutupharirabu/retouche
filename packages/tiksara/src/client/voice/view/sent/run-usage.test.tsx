@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { VoiceAnalysisRun, VoiceUsage } from "../../../../protocol";
+import { cleanup, fireEvent, render, screen } from "../../../testing/dom";
 import {
   fakeVoice,
   voicePassage,
@@ -9,8 +9,6 @@ import {
   voiceSession,
 } from "../../testing/voice-fixture";
 import { VoiceView } from "../spots/voice-view";
-
-afterEach(cleanup);
 
 const COMPACT = new Intl.NumberFormat(undefined, { notation: "compact" });
 const DOLLARS = new Intl.NumberFormat(undefined, {
@@ -40,9 +38,9 @@ function renderRuns(runs: VoiceAnalysisRun[]): HTMLElement {
     },
     passages: [voicePassage("p1")],
   });
-  return render(
+  return render(() => (
     <VoiceView editor={null} voice={fakeVoice({ session }).voice} />
-  ).container;
+  )).container;
 }
 
 function runLine(): HTMLElement {
@@ -50,9 +48,9 @@ function runLine(): HTMLElement {
 }
 
 // What the run line's tip says once it opens.
-function shownAfter(runs: VoiceAnalysisRun[]): string {
+async function shownAfter(runs: VoiceAnalysisRun[]): Promise<string> {
   renderRuns(runs);
-  fireEvent.click(runLine());
+  await fireEvent.click(runLine());
   return screen.getByRole("tooltip").textContent;
 }
 
@@ -81,8 +79,8 @@ describe("the run line", () => {
 });
 
 describe("the tokens an analysis run used", () => {
-  it("shows the last run's tokens in and out, the cached share and the cost", () => {
-    const shown = shownAfter([
+  it("shows the last run's tokens in and out, the cached share and the cost", async () => {
+    const shown = await shownAfter([
       voiceRun({
         usage: usage({
           cachedTokens: 9800,
@@ -99,8 +97,8 @@ describe("the tokens an analysis run used", () => {
     expect(shown).toContain(DOLLARS.format(0.042));
   });
 
-  it("leaves out what the writer did not report", () => {
-    const shown = shownAfter([
+  it("leaves out what the writer did not report", async () => {
+    const shown = await shownAfter([
       voiceRun({ usage: usage({ inputTokens: 5321, outputTokens: 77 }) }),
     ]);
 
@@ -110,10 +108,10 @@ describe("the tokens an analysis run used", () => {
     expect(shown).not.toMatch(/cache/i);
   });
 
-  it("says once that the writer reports no usage", () => {
-    const bare = shownAfter([voiceRun({ at: 1 })]);
+  it("says once that the writer reports no usage", async () => {
+    const bare = await shownAfter([voiceRun({ at: 1 })]);
     cleanup();
-    const twice = shownAfter([voiceRun({ at: 1 }), voiceRun({ at: 2 })]);
+    const twice = await shownAfter([voiceRun({ at: 1 }), voiceRun({ at: 2 })]);
 
     expect(bare).toMatch(/doesn’t report its token usage/u);
     expect(bare).not.toMatch(/\d/u);
@@ -122,7 +120,7 @@ describe("the tokens an analysis run used", () => {
 });
 
 describe("the tokens the whole session used", () => {
-  it("adds up the session once there are several runs", () => {
+  it("adds up the session once there are several runs", async () => {
     const first = voiceRun({
       at: 1,
       usage: usage({ inputTokens: 1000, outputTokens: 100 }),
@@ -132,16 +130,18 @@ describe("the tokens the whole session used", () => {
       usage: usage({ inputTokens: 2000, outputTokens: 200 }),
     });
 
-    expect(shownAfter([first])).not.toContain(COMPACT.format(3000));
+    await expect(shownAfter([first])).resolves.not.toContain(
+      COMPACT.format(3000)
+    );
     cleanup();
-    const both = shownAfter([first, second]);
+    const both = await shownAfter([first, second]);
 
     expect(both).toContain(COMPACT.format(3000));
     expect(both).toContain(COMPACT.format(300));
   });
 
-  it("marks a session total that misses runs which reported nothing", () => {
-    const shown = shownAfter([
+  it("marks a session total that misses runs which reported nothing", async () => {
+    const shown = await shownAfter([
       voiceRun({ at: 1, usage: usage({ inputTokens: 1000 }) }),
       voiceRun({ at: 2 }),
       voiceRun({ at: 3, usage: usage({ inputTokens: 2000 }) }),

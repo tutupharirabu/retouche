@@ -1,5 +1,6 @@
 import type { CallProps } from "../../rules/props/prop-readings";
 import { readVueSite, type VueSite } from "../../source/vue-site";
+import { WIDGET_MARKER } from "../shell/widget-events";
 
 // Vue marks some of these fields internal and leaves them out of its types.
 export interface VueVNode {
@@ -70,6 +71,16 @@ function findVNode(
   return null;
 }
 
+const OVERLAY_SELECTOR = `[${WIDGET_MARKER}]`;
+
+function isOverlayContainer(container: VueNode): boolean {
+  return (
+    container instanceof Element &&
+    (container.hasAttribute(WIDGET_MARKER) ||
+      container.closest(OVERLAY_SELECTOR) !== null)
+  );
+}
+
 function appRoots(): VueVNode[] {
   // An app that hydrates, as Nuxt's does, leaves no `data-v-app` on its container.
   const containers = new Set<VueNode>([
@@ -77,7 +88,9 @@ function appRoots(): VueVNode[] {
     ...document.body.children,
     ...document.querySelectorAll("[data-v-app]"),
   ]);
-  return [...containers].flatMap(({ _vnode }) => _vnode ?? []);
+  return [...containers].flatMap((container) =>
+    isOverlayContainer(container) ? [] : (container._vnode ?? [])
+  );
 }
 
 export function vueInstances(): VueInstance[] {

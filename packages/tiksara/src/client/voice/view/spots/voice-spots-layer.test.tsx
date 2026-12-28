@@ -1,16 +1,15 @@
-import "../../../testing/instrument";
+import { afterEach, describe, expect, it } from "vitest";
+
+import Layer from "../../../layer";
+import { BACK_TO_OVERRIDES_NAME } from "../../../panel/panel-head";
+import { REVIEW_NAME } from "../../../panel/view-switch";
 import {
   cleanup,
   fireEvent,
   render,
   waitFor,
   within,
-} from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-
-import Layer from "../../../layer";
-import { BACK_TO_OVERRIDES_NAME } from "../../../panel/panel-head";
-import { REVIEW_NAME } from "../../../panel/view-switch";
+} from "../../../testing/dom";
 import {
   config,
   focusedIn,
@@ -29,18 +28,18 @@ afterEach(() => {
 });
 
 async function openSession(): Promise<HTMLElement> {
-  render(
+  render(() => (
     <>
-      <Text className="text-lg">Pricing</Text>
+      <Text class="text-lg">Pricing</Text>
       <Layer config={config} voice />
     </>
-  );
+  ));
   const panel = await waitFor(overlay);
-  fireEvent.click(openButton(panel));
+  await fireEvent.click(openButton(panel));
   const [session] = await within(panel).findAllByRole("button", {
     name: SESSION_NAME,
   });
-  fireEvent.click(session ?? panel);
+  await fireEvent.click(session ?? panel);
   return panel;
 }
 
@@ -51,13 +50,13 @@ describe("the session's places in the panel", () => {
       name: SESSIONS_NAME,
     });
     open.focus();
-    fireEvent.click(open);
+    await fireEvent.click(open);
     await within(panel).findByRole("region", { name: SESSIONS_NAME });
     await waitFor(() => {
       expect(focusedIn(panel)?.textContent).toBe(SESSIONS_NAME);
     });
 
-    fireEvent.keyDown(focusedIn(panel) ?? panel, { key: "Escape" });
+    await fireEvent.keyDown(focusedIn(panel) ?? panel, { key: "Escape" });
     await waitFor(() => {
       expect(
         within(panel).queryByRole("region", { name: SESSIONS_NAME })
@@ -68,14 +67,14 @@ describe("the session's places in the panel", () => {
 
   it("steps back from the saved sessions to the session, then to the overrides, on Escape", async () => {
     const panel = await openSession();
-    fireEvent.click(
+    await fireEvent.click(
       await within(panel).findByRole("button", { name: SESSIONS_NAME })
     );
     const settings = await within(panel).findByRole("region", {
       name: SESSIONS_NAME,
     });
 
-    fireEvent.keyDown(settings, { key: "Escape" });
+    await fireEvent.keyDown(settings, { key: "Escape" });
     await waitFor(() => {
       expect(
         within(panel).queryByRole("region", { name: SESSIONS_NAME })
@@ -85,7 +84,7 @@ describe("the session's places in the panel", () => {
       within(panel).getByRole("button", { name: SESSIONS_NAME })
     ).toBeTruthy();
 
-    fireEvent.keyDown(panel.querySelector(".dt-panel") ?? panel, {
+    await fireEvent.keyDown(panel.querySelector(".dt-panel") ?? panel, {
       key: "Escape",
     });
     await expect(
@@ -99,11 +98,11 @@ async function openListening(): Promise<HTMLElement> {
   const recorder = await within(panel).findByRole("group", {
     name: "Recorder",
   });
-  fireEvent.click(
-    within(recorder).getByRole("button", {
-      name: new RegExp(`^${LISTENING_GROUP_NAME}`, "u"),
-    })
-  );
+  // Until the dev route answers, its button has only a name.
+  const listening = await within(recorder).findByRole("button", {
+    name: new RegExp(`^${LISTENING_GROUP_NAME}: `, "u"),
+  });
+  await fireEvent.click(listening);
   await within(panel).findByRole("dialog", { name: LISTENING_GROUP_NAME });
   return panel;
 }
@@ -112,7 +111,7 @@ describe("the recorder's trays", () => {
   it("fold away when the panel is pressed elsewhere", async () => {
     const panel = await openListening();
 
-    fireEvent.pointerDown(panel.querySelector(".dt-panel") ?? panel);
+    await fireEvent.pointerDown(panel.querySelector(".dt-panel") ?? panel);
     await waitFor(() => {
       expect(within(panel).queryByRole("dialog")).toBeNull();
     });
@@ -123,7 +122,7 @@ describe("the recorder's trays", () => {
     const tray = within(panel).getByRole("dialog", {
       name: LISTENING_GROUP_NAME,
     });
-    fireEvent.keyDown(tray, { key: "Escape" });
+    await fireEvent.keyDown(tray, { key: "Escape" });
     await waitFor(() => {
       expect(within(panel).queryByRole("dialog")).toBeNull();
     });
@@ -149,7 +148,7 @@ describe("the panel's switch between Review and Session", () => {
     });
     expect(review.getAttribute("aria-pressed")).toBe("false");
 
-    fireEvent.click(review);
+    await fireEvent.click(review);
     await within(panel).findByRole("button", { name: /Pricing/ });
     expect(review.getAttribute("aria-pressed")).toBe("true");
     expect(sessionTab(panel)?.getAttribute("aria-pressed")).toBe("false");
@@ -166,12 +165,14 @@ describe("the panel's switch between Review and Session", () => {
 
   it("goes straight back to the overrides from the saved sessions", async () => {
     const panel = await openSession();
-    fireEvent.click(
+    await fireEvent.click(
       await within(panel).findByRole("button", { name: SESSIONS_NAME })
     );
     await within(panel).findByRole("region", { name: SESSIONS_NAME });
 
-    fireEvent.click(within(panel).getByRole("button", { name: REVIEW_NAME }));
+    await fireEvent.click(
+      within(panel).getByRole("button", { name: REVIEW_NAME })
+    );
 
     await expect(
       within(panel).findByRole("button", { name: /Pricing/ })

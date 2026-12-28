@@ -1,10 +1,10 @@
 import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type RefObject,
-  useRef,
-} from "react";
-import { flushSync } from "react-dom";
+  computed,
+  type ComputedRef,
+  nextTick,
+  type Ref,
+  shallowRef,
+} from "vue";
 
 import {
   type Edge,
@@ -31,11 +31,11 @@ interface Drag {
 
 export interface GripProps {
   "aria-keyshortcuts": string;
-  onKeyDown: (event: KeyboardEvent) => void;
-  onLostPointerCapture: () => void;
-  onPointerDown: (event: PointerEvent) => void;
-  onPointerMove: (event: PointerEvent) => void;
-  onPointerUp: (event: PointerEvent) => void;
+  onKeydown: (event: KeyboardEvent) => void;
+  onLostpointercapture: () => void;
+  onPointerdown: (event: PointerEvent) => void;
+  onPointermove: (event: PointerEvent) => void;
+  onPointerup: (event: PointerEvent) => void;
 }
 
 const KEY_EDGES = new Map<string, Edge>([
@@ -48,6 +48,13 @@ const KEY_SIDES = new Map<string, Side>([
 ]);
 const SIDE_KEYS = [...KEY_SIDES.keys()].join(" ");
 const PLACE_KEYS = [...KEY_SIDES.keys(), ...KEY_EDGES.keys()].join(" ");
+
+function capturePointer(event: PointerEvent): void {
+  const target = event.currentTarget;
+  if (target instanceof Element) {
+    target.setPointerCapture(event.pointerId);
+  }
+}
 
 function offsetOf(surface: HTMLElement): Point {
   const [x = 0, y = 0] = getComputedStyle(surface)
@@ -62,7 +69,7 @@ function viewport(): Viewport {
 }
 
 function beginDrag(surface: HTMLElement, event: PointerEvent): Drag {
-  event.currentTarget.setPointerCapture(event.pointerId);
+  capturePointer(event);
   const offset = offsetOf(surface);
   surface.style.transition = "none";
   surface.style.translate = `${offset.x}px ${offset.y}px`;
@@ -99,7 +106,7 @@ export function releaseSamples(
   samples: Sample[],
   event: PointerEvent | null
 ): Sample[] {
-  return event ? recentSamples(samples, sampleOf(event)) : [];
+  return event === null ? [] : recentSamples(samples, sampleOf(event));
 }
 
 function thrownPlacement(
@@ -121,17 +128,16 @@ function thrownPlacement(
 }
 
 // FLIP: land in the new place at once, then the transition plays the offset back to zero.
-function glideTo(
+async function glideTo(
   surface: HTMLElement,
   dock: Dock,
   placement: Partial<Placement>
-): void {
+): Promise<void> {
   const from = surface.getBoundingClientRect();
   surface.style.transition = "none";
   surface.style.translate = "";
-  flushSync(() => {
-    dock.moveTo(placement);
-  });
+  dock.moveTo(placement);
+  await nextTick();
   const to = surface.getBoundingClientRect();
   surface.style.translate = `${from.left - to.left}px ${from.top - to.top}px`;
   surface.getBoundingClientRect();
@@ -145,8 +151,8 @@ function land(
   dock: Dock,
   placement: Partial<Placement>
 ): void {
-  const glide = () => {
-    glideTo(surface, dock, placement);
+  const glide = (): void => {
+    void glideTo(surface, dock, placement);
   };
   const { roomSide } = dock;
   if (
@@ -193,58 +199,93 @@ function keyedPlacement(
   return leavesCorner ? { isCentered: true } : { isCentered: false, side };
 }
 
-interface SnapDrag {
-  gripProps: GripProps;
-  surfaceRef: RefObject<HTMLDivElement | null>;
-}
-
-export function useSnapDrag(options: {
+interface SnapOptions {
   dock: Dock;
   isOpen: boolean;
-}): SnapDrag {
-  const { dock, isOpen } = options;
-  const surfaceRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<Drag | null>(null);
+}
 
-  const release = (event: PointerEvent | null) => {
-    const surface = surfaceRef.current;
-    const released = drag.current;
-    drag.current = null;
-    if (!(surface && released)) {
-      return;
+interface SnapState {
+  drag: Drag | null;
+  surfaceRef: Ref<HTMLDivElement | null>;
+}
+
+interface SnapDrag {
+  gripProps: GripProps;
+  surfaceRef: Ref<HTMLDivElement | null>;
+}
+
+function finishDrag(
+  state: SnapState,
+  options: SnapOptions,
+  event: PointerEvent | null
+): void {
+  const surface = state.surfaceRef.value;
+  const released = state.drag;
+  state.drag = null;
+  if (surface === null || released === null) {
+    return;
+  }
+  const thrown = thrownPlacement(surface, released, event);
+  land(surface, options.dock, droppedPlacement(thrown, options.isOpen));
+}
+
+function glideByKey(
+  state: SnapState,
+  options: SnapOptions,
+  event: KeyboardEvent
+): void {
+  const placement = keyedPlacement(event.key, options.dock, options.isOpen);
+  const surface = state.surfaceRef.value;
+  if (placement === null || surface === null) {
+    return;
+  }
+  event.preventDefault();
+  land(surface, options.dock, placement);
+}
+
+export function useSnapDrag(options: () => SnapOptions): ComputedRef<SnapDrag> {
+  const surfaceRef = shallowRef<HTMLDivElement | null>(null);
+  const state: SnapState = { drag: null, surfaceRef };
+
+  const onKeydown = (event: KeyboardEvent): void => {
+    glideByKey(state, options(), event);
+  };
+
+  const onLostpointercapture = (): void => {
+    finishDrag(state, options(), null);
+  };
+
+  const onPointerdown = (event: PointerEvent): void => {
+    const surface = surfaceRef.value;
+    if (surface !== null && event.button === 0) {
+      state.drag = beginDrag(surface, event);
     }
-    const thrown = thrownPlacement(surface, released, event);
-    land(surface, dock, droppedPlacement(thrown, isOpen));
   };
 
-  return {
-    gripProps: {
-      "aria-keyshortcuts": isOpen ? SIDE_KEYS : PLACE_KEYS,
-      onKeyDown: (event) => {
-        const placement = keyedPlacement(event.key, dock, isOpen);
-        const surface = surfaceRef.current;
-        if (placement && surface) {
-          event.preventDefault();
-          land(surface, dock, placement);
-        }
-      },
-      onLostPointerCapture: () => {
-        release(null);
-      },
-      onPointerDown: (event) => {
-        const surface = surfaceRef.current;
-        if (surface && event.button === 0) {
-          drag.current = beginDrag(surface, event);
-        }
-      },
-      onPointerMove: (event) => {
-        const surface = surfaceRef.current;
-        if (surface && drag.current) {
-          followPointer(surface, drag.current, event);
-        }
-      },
-      onPointerUp: release,
-    },
-    surfaceRef,
+  const onPointermove = (event: PointerEvent): void => {
+    const surface = surfaceRef.value;
+    const active = state.drag;
+    if (surface !== null && active !== null) {
+      followPointer(surface, active, event);
+    }
   };
+
+  const onPointerup = (event: PointerEvent): void => {
+    finishDrag(state, options(), event);
+  };
+
+  return computed<SnapDrag>(() => {
+    const { isOpen } = options();
+    return {
+      gripProps: {
+        "aria-keyshortcuts": isOpen ? SIDE_KEYS : PLACE_KEYS,
+        onKeydown,
+        onLostpointercapture,
+        onPointerdown,
+        onPointermove,
+        onPointerup,
+      },
+      surfaceRef,
+    };
+  });
 }

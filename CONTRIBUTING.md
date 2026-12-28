@@ -30,16 +30,40 @@ npm keeps the tarball it installed. After another `bun run pack`, delete `node_m
 | `bun run dev` | Build the package, then rebuild it on every change |
 | `bun run build` | Build `packages/tiksara/dist` |
 | `bun run pack` | Build and pack `packages/tiksara/tiksara.tgz` |
-| `bun run check:package` | Install that tarball in an app outside the workspace with the oldest React and Vite it accepts, import every entry in Node, run the CLI, and compare the bundled code with `THIRD-PARTY-NOTICES.md` |
+| `bun run check:package` | Install that tarball in an app outside the workspace with the oldest Vue and Vite it accepts, import every entry in Node, run the CLI, and compare the bundled code with `THIRD-PARTY-NOTICES.md` |
 | `bun run prompt` | Pack, then print the setup prompt installing that tarball |
-| `bun run test` | Run the package's Vitest suite in jsdom. The Vue tests mount Vue apps; most of the overlay's own tests use React pages |
+| `bun run test` | Run the package's Vitest suite in jsdom |
 | `bun run typecheck` | Type-check the root config files and every workspace |
 | `bun run check` | Lint with oxlint, check formatting with oxfmt, then check folder sizes, file names and the package manifest |
 | `bun run fix` | Apply oxlint fixes, then format with oxfmt |
 
+## Branches
+
+The repository follows gitflow.
+
+| Branch | Starts from | Merges into | Holds |
+| --- | --- | --- | --- |
+| `main` |  |  | What was released, each release tagged `vX.Y.Z` |
+| `develop` | `main` |  | Finished work waiting for the next release |
+| `feature/<name>` | `develop` | `develop` | One change: a feature, a fix, docs |
+| `release/<version>` | `develop` | `main`, then `develop` | The version bump and last fixes before a release |
+| `hotfix/<version>` | `main` | `main`, then `develop` | An urgent fix to what was released |
+
+Start a change:
+
+```bash
+git switch develop
+git pull
+git switch -c feature/<name>
+```
+
+To release, open `release/<version>` from `develop`, set the version in `packages/tiksara/package.json`, and open a pull request to `main`. Once it is merged, tag the merge commit `v<version>`, then open a pull request from the release branch to `develop`. A hotfix ends the same way.
+
 ## Pull requests
 
-`main` is protected: changes go through a pull request, and it merges once the `verify` and `windows` checks pass. Force pushes to `main` and deleting it are blocked.
+Open pull requests against `develop`; only `release/*` and `hotfix/*` branches go to `main`. Merge them with a merge commit, so `main` and `develop` keep a shared history.
+
+`main` and `develop` are protected: changes go through a pull request, and it merges once the `verify` and `windows` checks pass. Force pushes to either and deleting them are blocked.
 
 CI runs `bun run check:package` on Node 20.9, the oldest version the package supports. It does not run the examples.
 
@@ -51,7 +75,8 @@ Nothing is published to npm yet. Never commit an npm token or a repository `.npm
 | --- | --- |
 | `packages/tiksara/src/rules` | Config schema, class and style grouping, allow matching, override detection, property diff, corner fit |
 | `packages/tiksara/src/client/vue` | The Vue component tree: the scan, the source places read from it, override stripping |
-| `packages/tiksara/src/client/fiber` | Call-site grouping and measurement, and the React reader the overlay's own tests rely on |
+| `packages/tiksara/src/client/overrides` | The overrides on the page: when to scan again, call-site grouping, and measuring one by taking it off |
+| `packages/tiksara/src/client/view` | How the overlay writes its Vue components in TSX: `view`, and the composables that follow a render or a store |
 | `packages/tiksara/src/client/dots` | Dot placement in document space, viewport windowing, the dots, the element outline |
 | `packages/tiksara/src/client/surface` | The one surface that is the bar, the panel or the narrow-screen sheet: dock geometry, pin, toolbar, the resize handle on the seam, and in `gestures/` snap drag, resize and the sheet's handle |
 | `packages/tiksara/src/client/panel` | Panel head and stepper, property lenses, overrides list, config issues |
@@ -62,14 +87,13 @@ Nothing is published to npm yet. Never commit an npm token or a repository `.npm
 | `packages/tiksara/src/client/stylesheets` | Typography properties the page's stylesheets give each class |
 | `packages/tiksara/src/client/code` | Source excerpt with marked classes, edge expanders that reveal the rest of the file on their side, editor links |
 | `packages/tiksara/src/client/route` | Dev route client and its availability state |
-| `packages/tiksara/src/client/shell` | Shadow-DOM portal, icons, hover targets, stored preferences, widget events |
+| `packages/tiksara/src/client/shell` | Shadow-DOM portal, popovers and tooltips in `floating/`, icons, hover targets, stored preferences, widget events |
 | `packages/tiksara/src/client/motion` | How overlay parts enter, leave and morph |
 | `packages/tiksara/src/client/release` | The notice that a newer version is on npm |
 | `packages/tiksara/src/client/theme` | The app's light or dark theme read from the page, the choice that overrides it, and its switch |
 | `packages/tiksara/src/client/styles` | Overlay CSS as strings, injected into the shadow root |
 | `packages/tiksara/src/server` | Dev route handler, in `source/` the source reader, in `editor/` the choice and opening of the editor, in `guard/` the checks on who may call the route, in `adapters/` the Vite plugin and the marks it adds to Vue templates, and in `voice/` the voice sessions kept in the user's data folder and their history route, the writers behind one backend (the Claude Code, Codex and Mastra Code CLIs, ACP agents and OpenAI-compatible endpoints), the speech-to-text keys, in `voice/follow/` the feed `tiksara next` and `tiksara mcp` serve to a following agent, and in `voice/apply/` edit mode: `tiksara apply` running the agent on each card, the permissions it passes to the page, and the route that starts, streams and stops it |
 | `packages/tiksara/src/vue` | `mountTiksara`, the package's main entry |
-| `packages/tiksara/src/live`, `src/client/live`, `src/server/live` and `src/stamp` | Recording on a deployed site, kept from the original project and [not available for Vue yet](docs/live.md) |
 | `packages/tiksara/src/protocol.ts` | The client and server wire contract |
 | `packages/tiksara/src/voice`, `src/host` and `src/source` | Pure code that both the client and the server import |
 | `packages/tiksara/PROMPT.md` | The setup prompt handed to agents |

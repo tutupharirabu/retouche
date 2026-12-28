@@ -1,11 +1,10 @@
-import { isServerFrame } from "../../../protocol";
-import { readSourceFile } from "../../code/mapped/mapped-source";
-import type { OverrideInstance } from "../../fiber/scan-overrides";
 import {
   type InstanceSites,
   locateSites,
   type SiteState,
 } from "../../inspector/use-instance-sites";
+import type { OverrideInstance } from "../../overrides/scan-overrides";
+import { fetchSourceFile } from "../../route/dev-route";
 import {
   readTypography,
   rendersText,
@@ -77,7 +76,7 @@ export function contextOf(
 }
 
 function requestLocation(site: SiteState): SiteLocation | null {
-  if (site.kind !== "found" || isServerFrame(site.request.fileName)) {
+  if (site.kind !== "found") {
     return null;
   }
   return { file: null, line: site.request.line, path: site.request.fileName };
@@ -88,7 +87,7 @@ async function resolveLocation(site: SiteState): Promise<SiteLocation | null> {
     return null;
   }
   try {
-    const file = await readSourceFile(site.request);
+    const file = await fetchSourceFile(site.request);
     return { file, line: file.line ?? site.request.line, path: file.path };
   } catch {
     return requestLocation(site);

@@ -1,5 +1,4 @@
-import type { RefObject } from "react";
-import { flushSync } from "react-dom";
+import { type Ref, nextTick } from "vue";
 
 import { allFinish, animationsOf } from "./followers";
 
@@ -22,14 +21,15 @@ export async function glideHeight(
   }
 }
 
-export function glideIn(
-  ref: RefObject<HTMLElement | null>,
+export async function glideIn(
+  ref: Readonly<Ref<HTMLElement | null>>,
   change: () => void
-): void {
-  const box = ref.current;
+): Promise<void> {
+  const box = ref.value;
   const before = box?.getBoundingClientRect().height ?? 0;
-  flushSync(change);
+  change();
+  await nextTick();
   if (box) {
-    void glideHeight(box, before);
+    await glideHeight(box, before);
   }
 }

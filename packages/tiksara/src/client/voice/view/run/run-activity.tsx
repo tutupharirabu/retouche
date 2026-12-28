@@ -1,9 +1,13 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { shallowRef } from "vue";
 
 import { clock } from "../../../../clock";
 import type { VoiceAgent } from "../../../../protocol";
 import type { RunToolState } from "../../../../voice/analysis-wire";
 import { presence } from "../../../motion/presence";
+import { afterRender } from "../../../view/after-render";
+import { attached } from "../../../view/attached";
+import { useStore } from "../../../view/use-store";
+import { view } from "../../../view/view";
 import type {
   RunActivity,
   RunFeed,
@@ -42,89 +46,101 @@ function statusOf(activity: RunActivity | null, drafts: number): string {
   return activity.model === null ? "Starting" : "Reading the session";
 }
 
-function Elapsed({ since }: { since: number }) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, TICK_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return <time className="dt-voice-run-time">{clock(now - since)}</time>;
-}
+const Elapsed = view<{ since: number }>("Elapsed", { since: null }, (props) => {
+  const now = shallowRef(Date.now());
+  afterRender(
+    () => [],
+    () => {
+      const timer = setInterval(() => {
+        now.value = Date.now();
+      }, TICK_MS);
+      return () => {
+        clearInterval(timer);
+      };
+    }
+  );
+  return () => (
+    <time class="dt-voice-run-time">{clock(now.value - props.since)}</time>
+  );
+});
 
-export function ToolList({ tools }: { tools: RunTool[] }) {
-  return (
-    <ol aria-label={RUN_TOOLS_NAME} className="dt-voice-run-tools">
-      {tools.slice(-TOOLS_SHOWN).map(({ act, id, state, title }) => (
-        <li data-act={act} data-state={state} key={id} ref={presence}>
+export const ToolList = view<{ tools: RunTool[] }>(
+  "ToolList",
+  { tools: null },
+  (props) => () => (
+    <ol aria-label={RUN_TOOLS_NAME} class="dt-voice-run-tools">
+      {props.tools.slice(-TOOLS_SHOWN).map(({ act, id, state, title }) => (
+        <li data-act={act} data-state={state} key={id} {...attached(presence)}>
           <span
             aria-label={TOOL_STATE_NAMES[state]}
-            className="dt-voice-chip"
+            class="dt-voice-chip"
             role="img"
           >
             <ActGlyph act={act} />
             <OutcomeBadge state={state} />
           </span>
-          <span
-            className={state === "running" ? "dt-voice-shimmer" : undefined}
-          >
+          <span class={state === "running" ? "dt-voice-shimmer" : undefined}>
             {title}
           </span>
         </li>
       ))}
     </ol>
-  );
-}
+  )
+);
 
-function DraftList({ titles }: { titles: string[] }) {
-  return (
-    <ol aria-label={RUN_DRAFTS_NAME} className="dt-voice-run-drafts">
-      {titles.map((title, index) => (
-        <li key={index} ref={draftPresence}>
+const DraftList = view<{ titles: string[] }>(
+  "DraftList",
+  { titles: null },
+  (props) => () => (
+    <ol aria-label={RUN_DRAFTS_NAME} class="dt-voice-run-drafts">
+      {props.titles.map((title, index) => (
+        <li key={index} {...attached(draftPresence)}>
           {title}
         </li>
       ))}
     </ol>
-  );
-}
+  )
+);
 
-export function RunActivityView({
-  agent,
-  feed,
-}: {
-  agent: VoiceAgent;
-  feed: RunFeed;
-}) {
-  const activity = useSyncExternalStore(feed.subscribe, feed.read, feed.read);
-  const titles = draftTitles(activity?.answer ?? "");
-  const status = statusOf(activity, titles.length);
-  return (
-    <div className="dt-voice-run" data-state="running">
-      <p className="dt-voice-run-head">
-        <span className="dt-voice-run-status" key={status}>
-          <span className="dt-voice-shimmer">{status}</span>
-        </span>
-        <span className="dt-voice-run-facts">
-          <span>{agent.name}</span>
-          {activity !== null && activity.model !== null && (
-            <ModelTag agentId={agent.id} id={activity.model} />
+export const RunActivityView = view<{ agent: VoiceAgent; feed: RunFeed }>(
+  "RunActivityView",
+  { agent: null, feed: null },
+  (props) => {
+    const activity = useStore(
+      (onChange) => props.feed.subscribe(onChange),
+      () => props.feed.read(),
+      () => props.feed
+    );
+    return () => {
+      const current = activity.value;
+      const titles = draftTitles(current?.answer ?? "");
+      const status = statusOf(current, titles.length);
+      return (
+        <div class="dt-voice-run" data-state="running">
+          <p class="dt-voice-run-head">
+            <span class="dt-voice-run-status" key={status}>
+              <span class="dt-voice-shimmer">{status}</span>
+            </span>
+            <span class="dt-voice-run-facts">
+              <span>{props.agent.name}</span>
+              {current !== null && current.model !== null && (
+                <ModelTag agentId={props.agent.id} id={current.model} />
+              )}
+              {current !== null && <Elapsed since={current.startedAt} />}
+            </span>
+          </p>
+          {current !== null && (
+            <ThinkingTail
+              from={current.thinkingFrom}
+              thinking={current.thinking}
+            />
           )}
-          {activity && <Elapsed since={activity.startedAt} />}
-        </span>
-      </p>
-      {activity && (
-        <ThinkingTail
-          from={activity.thinkingFrom}
-          thinking={activity.thinking}
-        />
-      )}
-      {activity && activity.tools.length > 0 && (
-        <ToolList tools={activity.tools} />
-      )}
-      {titles.length > 0 && <DraftList titles={titles} />}
-    </div>
-  );
-}
+          {current !== null && current.tools.length > 0 && (
+            <ToolList tools={current.tools} />
+          )}
+          {titles.length > 0 && <DraftList titles={titles} />}
+        </div>
+      );
+    };
+  }
+);

@@ -1,15 +1,22 @@
-import { useSyncExternalStore } from "react";
+import type { ComputedRef } from "vue";
 
 import { clock } from "../../../../clock";
+import { attached } from "../../../view/attached";
+import { useStore } from "../../../view/use-store";
+import { view } from "../../../view/view";
 import type { VoiceFeed, VoiceLive } from "../../voice";
 
 const METER_BARS = 5;
 
 export function useLive<Value>(
-  feed: VoiceFeed,
+  feed: () => VoiceFeed,
   pick: (live: VoiceLive) => Value
-): Value {
-  return useSyncExternalStore(feed.subscribe, () => pick(feed.read()));
+): ComputedRef<Value> {
+  return useStore(
+    (onChange) => feed().subscribe(onChange),
+    () => pick(feed().read()),
+    feed
+  );
 }
 
 interface ClockFigure {
@@ -31,49 +38,48 @@ function changedFigures(seconds: number): ClockFigure[] {
 }
 
 // A changed figure mounts anew: it rises in as the one it replaces rises out.
-export function Timer({ feed }: { feed: VoiceFeed }) {
-  const seconds = useLive(feed, ({ elapsedMs }) =>
-    Math.floor(elapsedMs / 1000)
-  );
-  return (
-    <span className="dt-voice-clock">
-      {changedFigures(seconds).map(({ figure, slot, was }) => (
-        <span
-          className="dt-voice-figure"
-          data-was={was}
-          key={`${slot}:${figure}`}
-        >
-          <span>{figure}</span>
-        </span>
-      ))}
-    </span>
-  );
-}
+export const Timer = view<{ feed: VoiceFeed }>(
+  "Timer",
+  { feed: null },
+  (props) => {
+    const seconds = useLive(
+      () => props.feed,
+      ({ elapsedMs }) => Math.floor(elapsedMs / 1000)
+    );
+    return () => (
+      <span class="dt-voice-clock">
+        {changedFigures(seconds.value).map(({ figure, slot, was }) => (
+          <span
+            class="dt-voice-figure"
+            data-was={was}
+            key={`${slot}:${figure}`}
+          >
+            <span>{figure}</span>
+          </span>
+        ))}
+      </span>
+    );
+  }
+);
 
 // `track` calls `show` with each new level and returns how to stop.
-export function LevelBars({
-  track,
-}: {
+export const LevelBars = view<{
   track: (show: (level: number) => void) => () => void;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className="dt-voice-meter"
-      ref={(meter) =>
-        meter
-          ? track((level) => {
-              meter.style.setProperty("--level", level.toFixed(2));
-            })
-          : undefined
-      }
-    >
-      {Array.from({ length: METER_BARS }, (_, bar) => (
-        <i key={bar} />
-      ))}
-    </span>
-  );
-}
+}>("LevelBars", { track: null }, (props) => () => (
+  <span
+    aria-hidden="true"
+    class="dt-voice-meter"
+    {...attached((meter) =>
+      props.track((level) => {
+        meter.style.setProperty("--level", level.toFixed(2));
+      })
+    )}
+  >
+    {Array.from({ length: METER_BARS }, (_, bar) => (
+      <i key={bar} />
+    ))}
+  </span>
+));
 
 function trackFeedLevel(
   feed: VoiceFeed,
@@ -86,6 +92,10 @@ function trackFeedLevel(
   return feed.subscribe(showLevel);
 }
 
-export function LevelMeter({ feed }: { feed: VoiceFeed }) {
-  return <LevelBars track={(show) => trackFeedLevel(feed, show)} />;
-}
+export const LevelMeter = view<{ feed: VoiceFeed }>(
+  "LevelMeter",
+  { feed: null },
+  (props) => () => (
+    <LevelBars track={(show) => trackFeedLevel(props.feed, show)} />
+  )
+);

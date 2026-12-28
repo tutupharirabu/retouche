@@ -1,14 +1,6 @@
-import type { SnapdomOptions, SnapdomPlugin } from "@zumer/snapdom";
+import type { SnapdomOptions } from "@zumer/snapdom";
 
 import { WIDGET_MARKER } from "../../../shell/widget-events";
-
-/** What a picture of the page must not show. */
-export interface CaptureCover {
-  /** Selectors of what leaves only its empty space. */
-  hidden: readonly string[];
-  /** Changes the copy of the page before it is painted. A failure drops the picture. */
-  plugin: SnapdomPlugin;
-}
 
 const TIMEOUT_MS = 10_000;
 const MAX_WIDTH = 2400;
@@ -27,14 +19,12 @@ function pageBackground(): string {
 }
 
 interface Render {
-  cover?: CaptureCover | null;
   dpr: number;
   isYielding?: boolean;
   skip?: (element: Element) => boolean;
 }
 
 function snapOptions({
-  cover = null,
   dpr,
   isYielding = false,
   skip,
@@ -44,14 +34,9 @@ function snapOptions({
     clip: "viewport",
     dpr,
     embedFonts: true,
-    exclude: [
-      `[${WIDGET_MARKER}]`,
-      ...(cover?.hidden ?? []),
-      ...(skip ? [skip] : []),
-    ],
+    exclude: [`[${WIDGET_MARKER}]`, ...(skip ? [skip] : [])],
     fast: !isYielding,
     invalidate: true,
-    plugins: cover ? [cover.plugin] : [],
     reconcile: true,
   };
 }
@@ -126,11 +111,9 @@ async function jpegOf(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return await encoded.promise;
 }
 
-export async function captureViewport(
-  cover: CaptureCover | null
-): Promise<Blob | null> {
+export async function captureViewport(): Promise<Blob | null> {
   try {
-    const canvas = await renderViewport({ cover, dpr: 1 });
+    const canvas = await renderViewport({ dpr: 1 });
     return canvas ? await jpegOf(fitted(canvas)) : null;
   } catch {
     return null;

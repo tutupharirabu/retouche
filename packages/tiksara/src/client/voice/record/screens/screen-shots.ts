@@ -84,7 +84,7 @@ export class ScreenShots {
   }
 
   async #develop(shot: VoiceShot, generation: number): Promise<void> {
-    const image = await captureViewport(this.#events.page.cover);
+    const image = await captureViewport();
     if (generation !== this.#generation) {
       return;
     }
