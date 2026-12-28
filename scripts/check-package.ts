@@ -13,8 +13,8 @@ import { pathToFileURL } from "node:url";
 
 import { z } from "zod";
 
-const PACKAGE = resolve("packages/retouche");
-const TARBALL = join(PACKAGE, "retouche.tgz");
+const PACKAGE = resolve("packages/tiksara");
+const TARBALL = join(PACKAGE, "tiksara.tgz");
 // The oldest versions the package accepts: an import of a newer API fails here.
 const PEERS = ["react@19.0.0", "react-dom@19.0.0", "vite@5.0.0"];
 const MODULE_FILE = /\.c?js$/u;
@@ -22,7 +22,7 @@ const BUNDLED_MODULE =
   /node_modules\/\.bun\/(?<name>[^/\s]+?)@(?<version>\d[^/+\s]*)/gu;
 
 const manifestSchema = z.object({
-  bin: z.object({ retouche: z.string() }),
+  bin: z.object({ tiksara: z.string() }),
   exports: z.record(
     z.string(),
     z.union([
@@ -80,7 +80,7 @@ function liveProblems(installed: string): string[] {
   const dist = join(installed, "dist");
   return [...chunksFrom(dist, "live.js")]
     .filter((file) => readFileSync(join(dist, file), "utf-8").includes("bippy"))
-    .map((file) => `retouche-vue/live reaches bippy, in ${file}`);
+    .map((file) => `tiksara/live reaches bippy, in ${file}`);
 }
 
 function checkInstalled(app: string): string[] {
@@ -94,7 +94,7 @@ function checkInstalled(app: string): string[] {
   const entries = Object.entries(manifest.exports).flatMap(([path, target]) =>
     target === null ? [] : [{ path, ...target }]
   );
-  const cli = join(installed, manifest.bin.retouche);
+  const cli = join(installed, manifest.bin.tiksara);
   // The overlay loads its chunks on demand, so no entry's import reaches them.
   const chunks = readdirSync(join(installed, "dist"))
     .filter((file) => MODULE_FILE.test(file))
@@ -124,7 +124,7 @@ if (!existsSync(TARBALL)) {
   throw new Error(`No tarball at ${TARBALL}. Run: bun run pack`);
 }
 // Outside the workspace, where nothing the package forgot to declare resolves.
-const app = mkdtempSync(join(tmpdir(), "retouche-package-"));
+const app = mkdtempSync(join(tmpdir(), "tiksara-package-"));
 try {
   writeFileSync(join(app, "package.json"), '{"private":true}');
   execFileSync(process.execPath, ["add", TARBALL, ...PEERS], {

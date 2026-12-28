@@ -8,7 +8,7 @@ const MAX_FILES = 8;
 const TEST_FILE = /\.test\.tsx?$/u;
 const GENERIC_NAME = /^(?:utils?|helpers?)\./u;
 
-const PACKAGE_MANIFEST = "packages/retouche/package.json";
+const PACKAGE_MANIFEST = "packages/tiksara/package.json";
 const BABEL_7 = /^[\^~]?7\./u;
 const manifestSchema = z.object({
   devDependencies: z.object({ "@babel/core": z.string() }),

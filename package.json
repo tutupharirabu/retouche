@@ -1,19 +1,19 @@
 {
-  "name": "retouche-workspace",
+  "name": "tiksara-workspace",
   "private": true,
   "workspaces": [
     "packages/*"
   ],
   "type": "module",
   "scripts": {
-    "build": "bun run --filter retouche-vue build",
+    "build": "bun run --filter tiksara build",
     "check": "oxlint && oxfmt --check && bun scripts/check-repo.ts",
     "check:package": "bun scripts/check-package.ts",
-    "dev": "bun run --cwd packages/retouche dev",
+    "dev": "bun run --cwd packages/tiksara dev",
     "fix": "oxlint --fix && oxfmt",
-    "pack": "bun run --cwd packages/retouche pack",
-    "prompt": "bun run --cwd packages/retouche pack > /dev/null && node packages/retouche/dist/cli.js prompt --local",
-    "test": "bun run --filter retouche-vue test",
+    "pack": "bun run --cwd packages/tiksara pack",
+    "prompt": "bun run --cwd packages/tiksara pack > /dev/null && node packages/tiksara/dist/cli.js prompt --local",
+    "test": "bun run --filter tiksara test",
     "typecheck": "tsc --noEmit --checkers 2 && bun run --sequential --filter '*' typecheck"
   },
   "devDependencies": {

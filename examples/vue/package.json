@@ -1,5 +1,5 @@
 {
-  "name": "retouche-example-vue",
+  "name": "tiksara-example-vue",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,8 +13,8 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-vue": "^6.1.2",
-    "retouche-dev": "file:../../packages/retouche/retouche.tgz",
     "tailwindcss": "^4.3.5",
+    "tiksara": "file:../../packages/tiksara/tiksara.tgz",
     "vite": "^8.3.0"
   }
 }

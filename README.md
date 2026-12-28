@@ -1,136 +1,103 @@
-# Retouche
+# Tiksara
 
-A dev overlay for React apps. It puts a dot on every element whose call site overrides your design system's typography, and on every nested corner that doesn't fit the corner it sits in.
+Based on [Retouche](https://github.com/damien-schneider/retouche) by Damien Schneider (MIT). Not an official version.
+
+A dev overlay for Vue 3 apps, Nuxt included. It puts a dot on every element whose call site overrides your design system's typography, and on every nested corner that doesn't fit the corner it sits in.
 
 <p align="center">
-  <img src=".github/assets/retouche-inspector.png" alt="The Retouche site's Properties section, each title overriding one typography property (larger, bold, serif, uppercase, orange) with a numbered orange arrow. The Retouche panel pinned on the right inspects the first Heading override: text-sm 14px replaced by text-[17px]/5 17px, traced from the call site to the component's source" width="100%">
+  <img src=".github/assets/tiksara-inspector.png" alt="A Vue page with numbered orange arrows on its overridden texts. The Tiksara panel on the left inspects the first Heading override: text-5xl 48px replaced by text-6xl 60px, traced from the call site in App.vue to the component's own template" width="100%">
 </p>
 
-`<Heading className="text-6xl">` compiles, passes review, and quietly forks the type scale. Retouche reads the rendered React tree, finds every `className` and `style` that changes the typography of a component you listed, and marks it on the page. Click a dot to see the call site, the component it overrides, and a before/after diff measured in the browser. Then fix the call site, or keep the override.
+`<Heading class="text-6xl">` compiles, passes review, and quietly forks the type scale. Tiksara reads the rendered Vue component tree, finds every `class` and `style` that changes the typography of a component you listed, and marks it on the page. Click a dot to see the call site, the component it overrides, and a before/after diff measured in the browser. Then fix the call site, or keep the override.
 
-Retouche is on npm as [`retouche-dev`](https://www.npmjs.com/package/retouche-dev), since the `retouche` name belongs to another project.
+Building with React? Use [the original Retouche by Damien Schneider](https://github.com/damien-schneider/retouche).
 
-## Quick start
+## Requirements
 
-Requires React 19, with Vite (TanStack Start and React Router included), Next.js 16 (App Router on Turbopack, its default dev bundler) or Bun 1.2.3 or later (`Bun.serve`).
+Vue 3 with Vite, or Nuxt on its default Vite builder. Tiksara was tried on Vue 3.5 and Nuxt 4. It reads fields Vue keeps for itself, so another version may need a fix.
 
-1. Copy the setup prompt from the site:
+## Install
 
-   ```text
-   Set up Retouche in this React app by following https://retouche.dev/setup.md
-   ```
-
-2. Paste it into Claude Code, Codex, Cursor or any coding agent working in your app.
-3. Open your app on localhost. Dots mark the overrides; click the count on the floating bar to open the panel.
-
-<details>
-<summary>What the agent does</summary>
-
-1. Checks the stack and installs `retouche-dev` as a dev dependency.
-2. Finds the design system, local or installed, and the components that style their own text or render ones that do, whatever styles them: Tailwind, CSS Modules, plain CSS, CSS-in-JS.
-3. Copies the [starter config](packages/retouche/templates/retouche.config.ts) to `retouche.config.ts` and lists those components.
-4. Wires the dev route, the instrument import and `<Retouche>`.
-5. Checks what stands between the overlay and its route in development (dev hostnames, a Next.js proxy or middleware, security headers) and sets the editor code opens in.
-6. Opens the app and reports how many overrides the first page shows.
-
-</details>
-
-<details>
-<summary>Test an unreleased build from a clone</summary>
+Tiksara is not on npm yet. Build it from a clone with [Bun 1.4.4](https://bun.sh/):
 
 ```bash
-git clone https://github.com/damien-schneider/retouche.git
-cd retouche
+git clone https://github.com/tutupharirabu/tiksara.git
+cd tiksara
 bun install
-bun run --silent prompt
+bun run pack
 ```
 
-Paste what it prints into your agent. `bun run prompt` builds the package, packs it into `packages/retouche/retouche.tgz`, and prints [PROMPT.md](packages/retouche/PROMPT.md) installing that tarball instead of the npm release. `node packages/retouche/dist/cli.js prompt <tarball-url>` installs a tarball from a URL; without an argument the prompt installs from npm, which is what the site serves at `/setup.md`.
-
-</details>
-
-## What it does
-
-- **Typography overrides.** Font size, line height, weight, family, tracking, case, decoration, figures and text color, set by Tailwind classes, CSS Modules, plain CSS, CSS-in-JS, inline `style`, or props such as `sx` and `fz` that the config names. `mt-4` and `w-full` stay silent.
-- **Nested corners.** A button in a card's corner whose radius isn't the card's radius minus the gap between them gets flagged, with the radius that would fit.
-- **Measured diffs.** `text-5xl 48px → text-6xl 60px`, read from the browser. Hold to compare previews the page without the override.
-- **Code trace.** From the call site to the component's source, with a prompt for your agent at each step: use an existing variant, add one, or allow the override.
-- **Picker and notes.** Aim at any element, write a note, and copy every note to your agent as markdown.
-- **Render highlights.** Outlines each component as it renders, counts its renders and says what changed.
-- **Voice sessions (experimental).** Talk while pointing at the page, and an agent turns it into feedback cards with annotated screenshots. Your coding agent can apply each card while you keep talking. Nothing listens until you press Start recording, and `<Retouche config={config} voice={false} />` takes it off the bar.
-- **Recording on your deployed site.** Your team points at the production site and says or types what to change, in the same bar and panel, and your coding agent gets the source line. It is a separate, opt-in component: see [docs/live.md](docs/live.md).
-- **The overlay is dev only.** Production builds render nothing and install nothing. In development the overlay shows on `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`; on any other dev hostname, pass `anyHost`: `<Retouche config={config} anyHost />`.
-
-Retouche reports and doesn't judge. Every override on a listed component is shown the same way; you decide whether it's wanted.
-
-## Manual setup
+Then, in your app:
 
 ```bash
-npm install -D retouche-dev
+npm install -D /path/to/tiksara/packages/tiksara/tiksara.tgz
 ```
 
-### Vite
+The overlay draws itself with React, in a root of its own, so npm installs React next to it. Your app doesn't use it, and neither reaches your production build when you mount the overlay as shown below.
+
+To have a coding agent do the setup, run `bun run --silent prompt` in the clone and paste what it prints into your agent.
+
+## Setup
+
+### Vue with Vite
 
 ```ts
 // vite.config.ts
-import { retouche } from "retouche-dev/vite";
+import vue from "@vitejs/plugin-vue";
+import { tiksara } from "tiksara/vite";
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [react(), retouche()],
+  plugins: [vue(), tiksara()],
 });
 ```
 
-```tsx
-// src/main.tsx
-import "retouche-dev/instrument";
-import { Retouche } from "retouche-dev";
+```ts
+// src/main.ts
+createApp(App).mount("#app");
 
-import config from "../retouche.config";
-
-createRoot(root).render(
-  <>
-    <App />
-    <Retouche config={config} />
-  </>
-);
+if (import.meta.env.DEV) {
+  const [{ mountTiksara }, { default: config }] = await Promise.all([
+    import("tiksara"),
+    import("../tiksara.config"),
+  ]);
+  mountTiksara({ config });
+}
 ```
 
-### Next.js (App Router)
+### Nuxt
 
 ```ts
-// app/api/retouche/[...path]/route.ts
-export { GET, POST } from "retouche-dev/next";
-```
+// nuxt.config.ts
+import { tiksara } from "tiksara/vite";
 
-```ts
-// instrumentation-client.ts
-import "retouche-dev/instrument";
-```
-
-Render `<Retouche config={config} />` inside the root layout's `<body>`.
-
-### Bun
-
-```ts
-// server.ts
-import { retoucheRoutes } from "retouche-dev/bun";
-
-import index from "./index.html";
-
-Bun.serve({
-  routes: { ...retoucheRoutes(), "/": index },
+export default defineNuxtConfig({
+  vite: { plugins: [tiksara()] },
 });
 ```
 
-Make `import "retouche-dev/instrument";` the first import of the client entry that `index.html` loads, and render `<Retouche config={config} />` next to the app root, as for Vite. The route answers only while `Bun.serve` runs in development; build a `bun build --compile` binary with `NODE_ENV=production`, or it stays in development. Requires Bun 1.2.3 or later.
+```ts
+// app/plugins/tiksara.client.ts
+export default defineNuxtPlugin((nuxtApp) => {
+  if (import.meta.dev) {
+    nuxtApp.hook("app:mounted", async () => {
+      const [{ mountTiksara }, { default: config }] = await Promise.all([
+        import("tiksara"),
+        import("~~/tiksara.config"),
+      ]);
+      mountTiksara({ config });
+    });
+  }
+});
+```
 
-`retouche-dev/instrument` installs React's DevTools hook before React loads, in development only. Without it, dots and code still work; the measured diff, hold to compare and render highlights do not.
+Both setups run in [`examples/vue`](examples/vue) and [`examples/nuxt`](examples/nuxt).
 
-## Configuration
+### Configuration
 
 ```ts
-// retouche.config.ts
-import { defineConfig } from "retouche-dev/config";
+// tiksara.config.ts
+import { defineConfig } from "tiksara/config";
 
 export default defineConfig({
   components: ["Heading", "Text", "Button"],
@@ -141,19 +108,33 @@ export default defineConfig({
 });
 ```
 
-`components` lists the design-system components to watch. `allow` lists the overrides you want to keep; the inspector writes these entries for you. Every field, and the dev server's options, are in [docs/configuration.md](docs/configuration.md).
+`components` lists the design-system components to watch, by the name Vue gives them: `Heading.vue` is `Heading`. In Nuxt, a component in a subfolder carries its folder, as in a template: `components/ui/Heading.vue` is `UiHeading`. `allow` lists the overrides you want to keep; the inspector writes these entries for you. Every field, and the dev server's options, are in [docs/configuration.md](docs/configuration.md).
+
+## What it does
+
+- **Typography overrides.** Font size, line height, weight, family, tracking, case, decoration, figures and text color, set by Tailwind classes, CSS Modules, plain CSS, inline `style`, or props the config names. `mt-4` and `w-full` stay silent.
+- **Nested corners.** A button in a card's corner whose radius isn't the card's radius minus the gap between them gets flagged, with the radius that would fit.
+- **Measured diffs.** `text-5xl 48px → text-6xl 60px`, read from the browser, even when `tailwind-merge` already dropped the component's own class. Hold to compare previews the page without the override.
+- **Code trace.** From the call site to the component's template, with a prompt for your agent at each step: use an existing variant, add one, or allow the override.
+- **Picker and notes.** Aim at any element, write a note, and copy every note to your agent as markdown.
+- **Voice sessions (experimental).** Talk while pointing at the page, and an agent turns it into feedback cards with annotated screenshots. Nothing listens until you press Start recording, and `mountTiksara({ config, voice: false })` takes it off the bar.
+- **Dev only.** In development the overlay shows on `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`; on any other dev hostname, pass `anyHost`: `mountTiksara({ config, anyHost: true })`.
+
+Tiksara reports and doesn't judge. Every override on a listed component is shown the same way; you decide whether it's wanted.
+
+What it can't do yet is in [Limits](docs/how-it-works.md#limits).
 
 ## Docs
 
 | Doc | Read it to |
 | --- | --- |
-| [Using the overlay](docs/overlay.md) | Learn the dots, panel, inspector, picker, render highlights and keyboard shortcuts |
+| [Using the overlay](docs/overlay.md) | Learn the dots, panel, inspector, picker and keyboard shortcuts |
 | [Voice sessions](docs/voice.md) | Record feedback by voice, have an agent apply it as you talk, and set up writers and speech-to-text |
-| [Recording on your deployed site](docs/live.md) | Let your team record changes in production and hand them to your agent |
 | [Configuration](docs/configuration.md) | Look up every config field, dev server option and security header |
-| [How it works](docs/how-it-works.md) | See how overrides are detected and measured, and what it costs on large pages |
-| [Contributing](CONTRIBUTING.md) | Run the site locally, see the commands and find your way around the repository |
+| [How it works](docs/how-it-works.md) | See how overrides are detected and measured in Vue, and the limits |
+| [Recording on a deployed site](docs/live.md) | See why this feature isn't available for Vue yet |
+| [Contributing](CONTRIBUTING.md) | See the commands and find your way around the repository |
 
-## Next
+## License
 
-- Export the same check as a Biome Grit or ESLint plugin, so CI catches the overrides the overlay shows.
+[MIT](LICENSE). The original work is copyright Damien Schneider. Bundled third-party code is listed in [THIRD-PARTY-NOTICES.md](packages/tiksara/THIRD-PARTY-NOTICES.md).
