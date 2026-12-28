@@ -132,8 +132,11 @@ What it can't do yet is in [Limits](docs/how-it-works.md#limits).
 | [Voice sessions](docs/voice.md) | Record feedback by voice, have an agent apply it as you talk, and set up writers and speech-to-text |
 | [Configuration](docs/configuration.md) | Look up every config field, dev server option and security header |
 | [How it works](docs/how-it-works.md) | See how overrides are detected and measured in Vue, and the limits |
-| [Contributing](CONTRIBUTING.md) | See the commands and find your way around the repository |
+
+## Contributing
+
+Bug reports and small fixes are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the conventions, and the [code of conduct](CODE_OF_CONDUCT.md) applies. Report a vulnerability privately, the way [SECURITY.md](SECURITY.md) describes.
 
 ## License
 
-[MIT](LICENSE). The original work is copyright Damien Schneider. Bundled third-party code is listed in [THIRD-PARTY-NOTICES.md](packages/tiksara/THIRD-PARTY-NOTICES.md).
+[MIT](LICENSE)
