@@ -1,6 +1,6 @@
 # Tiksara
 
-Based on [Retouche](https://github.com/damien-schneider/retouche) by Damien Schneider (MIT). Not an official version.
+Based on [Retouche](https://github.com/damien-schneider/retouche) by Damien Schneider (MIT).
 
 A dev overlay for Vue 3 apps, Nuxt included. It puts a dot on every element whose call site overrides your design system's typography, and on every nested corner that doesn't fit the corner it sits in.
 
