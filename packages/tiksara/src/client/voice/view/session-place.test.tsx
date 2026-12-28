@@ -1,13 +1,7 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { ListedAgent } from "../../../protocol";
+import { fireEvent, render, screen, within } from "../../testing/dom";
 import { COPY_ALL_NAME } from "../feedback/copy/copy-button";
 import {
   fakeVoice,
@@ -29,8 +23,6 @@ const CLAUDE: ListedAgent = {
   name: "Claude Code",
   state: "ready",
 };
-
-afterEach(cleanup);
 
 const spoken = voiceSession({
   passages: [
@@ -58,19 +50,19 @@ function writerLine(): HTMLElement {
 }
 
 describe("after recording", () => {
-  it("shows each passage raw until feedback is written", () => {
+  it("shows each passage raw until feedback is written", async () => {
     const { actions, voice } = fakeVoice({ session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     const list = screen.getByRole("list", { name: CONVERSATION_NAME });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: WRITE_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: WRITE_NAME }));
     expect(actions.analyze).toHaveBeenCalledOnce();
   });
 
   it("offers no Write feedback while the recording settles", () => {
     const { voice } = fakeVoice({ isSettling: true, session: spoken });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     expect(screen.queryByRole("button", { name: WRITE_NAME })).toBeNull();
   });
@@ -80,7 +72,7 @@ describe("after recording", () => {
       analysis: { agent: CLAUDE, kind: "running" },
       session: spoken,
     });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     const cards = screen.getAllByRole("article");
     expect(cards.map((card) => card.dataset.understanding)).toStrictEqual([
@@ -89,16 +81,16 @@ describe("after recording", () => {
     ]);
   });
 
-  it("names the agent that wrote the feedback under its replies, and its model in the line's tip", () => {
+  it("names the agent that wrote the feedback under its replies, and its model in the line's tip", async () => {
     const { voice } = fakeVoice({ session: written });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     expect(
       screen.getByText("Make Save blue").compareDocumentPosition(writerLine())
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(writerLine().textContent).not.toContain("Claude Sonnet 5.5");
     expect(screen.queryByRole("tooltip")).toBeNull();
-    fireEvent.click(writerLine());
+    await fireEvent.click(writerLine());
     expect(screen.getByRole("tooltip").textContent).toContain(
       "Claude Sonnet 5.5"
     );
@@ -115,7 +107,7 @@ describe("recording again after feedback", () => {
       ],
     });
     const { voice } = fakeVoice({ phase: "recording", session: more });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     expect(
       writerLine().compareDocumentPosition(
@@ -128,7 +120,7 @@ describe("recording again after feedback", () => {
 describe("the session afterwards", () => {
   it("reads as one conversation, each card under the sentence it came from", () => {
     const { voice } = fakeVoice({ session: written });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     const conversation = screen.getByRole("list", { name: CONVERSATION_NAME });
     const lines = within(conversation).getAllByRole("heading", { level: 3 });
@@ -143,7 +135,7 @@ describe("the session afterwards", () => {
 
   it("copies the feedback from above the conversation", () => {
     const { voice } = fakeVoice({ session: written });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     const conversation = screen.getByRole("list", { name: CONVERSATION_NAME });
     const copyAll = screen.getByRole("button", { name: COPY_ALL_NAME });
@@ -153,11 +145,13 @@ describe("the session afterwards", () => {
     );
   });
 
-  it("goes back to the start from a session, leaving it in the history", () => {
+  it("goes back to the start from a session, leaving it in the history", async () => {
     const { actions, voice } = fakeVoice({ session: spoken });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
-    fireEvent.click(screen.getByRole("button", { name: BACK_TO_START_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: BACK_TO_START_NAME })
+    );
 
     expect(actions.newSession).toHaveBeenCalledOnce();
   });
@@ -166,7 +160,7 @@ describe("the session afterwards", () => {
     "keeps the session in front while %s",
     (phase) => {
       const { voice } = fakeVoice({ phase, session: spoken });
-      render(<VoiceHarness voice={voice} />);
+      render(() => <VoiceHarness voice={voice} />);
 
       expect(
         screen.queryByRole("button", { name: BACK_TO_START_NAME })

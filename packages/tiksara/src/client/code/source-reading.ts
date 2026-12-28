@@ -1,7 +1,6 @@
 import type { ParsedLine } from "sugar-high/core";
 
-import type { LineRange } from "../../protocol";
-import type { CodeFile } from "./mapped/mapped-source";
+import type { LineRange, SourceFile } from "../../protocol";
 import { syntaxLines } from "./syntax/syntax-lines";
 
 export interface CodeMarks {
@@ -39,7 +38,7 @@ export const WHOLE_FILE: ExcerptSize = {
 
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g;
 
-function markedRange(file: CodeFile): LineRange | null {
+function markedRange(file: SourceFile): LineRange | null {
   if (file.elementLines) {
     return file.elementLines;
   }
@@ -88,7 +87,7 @@ function excerptOf(
 }
 
 export function readSource(
-  file: CodeFile,
+  file: SourceFile,
   marks: CodeMarks,
   size: ExcerptSize = EXCERPT
 ): SourceReading {

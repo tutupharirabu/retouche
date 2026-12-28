@@ -1,8 +1,7 @@
-import { isServerFrame } from "../../protocol";
 import type { PropertyChange } from "../../rules/class-diff";
 import { parseClassToken } from "../../rules/class-token";
-import type { OverrideInstance } from "../fiber/scan-overrides";
-import type { ComputedReading } from "../fiber/strip/strip-override";
+import type { OverrideInstance } from "../overrides/scan-overrides";
+import type { ComputedReading } from "../overrides/strip/strip-override";
 import type { SourceRequest } from "../route/dev-route";
 
 export interface OverrideFacts {
@@ -13,7 +12,7 @@ export interface OverrideFacts {
 }
 
 export function locationOf(callSite: SourceRequest | null): string {
-  if (!callSite || isServerFrame(callSite.fileName)) {
+  if (!callSite) {
     return "";
   }
   const line = callSite.line === null ? "" : `:${callSite.line}`;

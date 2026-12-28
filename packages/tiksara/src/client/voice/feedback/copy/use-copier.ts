@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { computed, type ComputedRef, type Ref, shallowRef } from "vue";
 
 import type { ReviewItem } from "../../../../voice/review-items";
 import { copyText } from "../../../shell/copy/copy-text";
 import { COPY_FEEDBACK_MS } from "../../../shell/prompt-button";
+import { afterRender } from "../../../view/after-render";
 
 export type CopyState = "copied" | "failed" | "working";
 
@@ -24,20 +25,24 @@ interface ShownCopy {
   state: CopyState;
 }
 
-function useShownCopy() {
-  const [shown, setShown] = useState<ShownCopy | null>(null);
-  useEffect(() => {
-    if (!shown || shown.state === "working") {
-      return;
+/** What the last copy came to, until its feedback has been read. */
+function useShownCopy(): Ref<ShownCopy | null> {
+  const shown = shallowRef<ShownCopy | null>(null);
+  afterRender(
+    () => [shown.value],
+    ([current]) => {
+      if (!current || current.state === "working") {
+        return;
+      }
+      const timer = window.setTimeout(() => {
+        shown.value = null;
+      }, COPY_FEEDBACK_MS);
+      return () => {
+        window.clearTimeout(timer);
+      };
     }
-    const timer = window.setTimeout(() => {
-      setShown(null);
-    }, COPY_FEEDBACK_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [shown]);
-  return [shown, setShown] as const;
+  );
+  return shown;
 }
 
 /**
@@ -46,27 +51,26 @@ function useShownCopy() {
  */
 export function useCopier(
   textOf: (request: CopyRequest) => Promise<string> | string
-): Copier {
-  const presses = useRef(0);
-  const [shown, setShown] = useShownCopy();
-
+): ComputedRef<Copier> {
+  let presses = 0;
+  const shown = useShownCopy();
   const copy = async (request: CopyRequest) => {
     const { key } = request;
-    if (shown?.key === key && shown.state === "working") {
+    if (shown.value?.key === key && shown.value.state === "working") {
       return false;
     }
-    presses.current += 1;
-    const press = presses.current;
+    presses += 1;
+    const press = presses;
     const show = (state: CopyState) => {
-      if (presses.current === press) {
-        setShown({ key, state });
+      if (presses === press) {
+        shown.value = { key, state };
       }
     };
     show("working");
     // The text can take a while to write; by then a later press may have filled the clipboard.
     const latestText = async () => {
       const text = await textOf(request);
-      if (presses.current !== press) {
+      if (presses !== press) {
         throw new Error("A later copy took the clipboard.");
       }
       return text;
@@ -80,9 +84,7 @@ export function useCopier(
       return false;
     }
   };
-
-  return {
-    copy,
-    stateOf: (key) => (shown?.key === key ? shown.state : null),
-  };
+  const stateOf = (key: string) =>
+    shown.value?.key === key ? shown.value.state : null;
+  return computed(() => ({ copy, stateOf }));
 }

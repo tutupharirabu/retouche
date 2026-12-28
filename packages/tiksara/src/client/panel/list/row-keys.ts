@@ -1,23 +1,19 @@
-import type { KeyboardEvent } from "react";
-
 const ROW_STEPS = new Map([
   ["ArrowDown", 1],
   ["ArrowUp", -1],
 ]);
 
-export function focusNeighbourRow(
-  event: KeyboardEvent<HTMLButtonElement>
-): void {
+export function focusNeighbourRow(event: KeyboardEvent): void {
   const step = ROW_STEPS.get(event.key);
-  if (step === undefined) {
+  const current = event.currentTarget;
+  if (step === undefined || !(current instanceof HTMLElement)) {
     return;
   }
   const rows = [
-    ...(event.currentTarget
-      .closest(".dt-body")
-      ?.querySelectorAll<HTMLElement>(".dt-row") ?? []),
+    ...(current.closest(".dt-body")?.querySelectorAll<HTMLElement>(".dt-row") ??
+      []),
   ];
-  const neighbour = rows[rows.indexOf(event.currentTarget) + step];
+  const neighbour = rows[rows.indexOf(current) + step];
   if (neighbour) {
     event.preventDefault();
     neighbour.focus();

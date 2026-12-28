@@ -1,6 +1,6 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { act, render, screen } from "../../../testing/dom";
 import {
   fakeVoice,
   voiceFeedback,
@@ -8,8 +8,6 @@ import {
   voiceSession,
 } from "../../testing/voice-fixture";
 import { VoiceView } from "../spots/voice-view";
-
-afterEach(cleanup);
 
 const CLAUDE = { id: "claude", name: "Claude Code" };
 const SAID = voicePassage("p1", { text: "The header is far too heavy" });
@@ -23,7 +21,7 @@ function cardOf(title: string): HTMLElement | null {
 }
 
 describe("cards the agent writes while the run is on screen", () => {
-  it("land from the title the run drafted for them", () => {
+  it("land from the title the run drafted for them", async () => {
     const fake = fakeVoice({
       analysis: { agent: CLAUDE, kind: "running" },
       session: voiceSession({ passages: [SAID] }),
@@ -37,12 +35,14 @@ describe("cards the agent writes while the run is on screen", () => {
       thinkingFrom: 0,
       tools: [],
     });
-    const { rerender } = render(<VoiceView editor={null} voice={fake.voice} />);
+    const { rerender } = render(() => (
+      <VoiceView editor={null} voice={fake.voice} />
+    ));
 
-    act(() => {
+    await act(() => {
       fake.running(null);
     });
-    rerender(
+    await rerender(() => (
       <VoiceView
         editor={null}
         voice={{
@@ -51,7 +51,7 @@ describe("cards the agent writes while the run is on screen", () => {
           session: voiceSession({ feedback: [LIGHTEN], passages: [SAID] }),
         }}
       />
-    );
+    ));
 
     expect(cardOf(LIGHTEN.title)?.dataset.landing).toBe("");
   });
@@ -60,7 +60,7 @@ describe("cards the agent writes while the run is on screen", () => {
     const fake = fakeVoice({
       session: voiceSession({ feedback: [LIGHTEN], passages: [SAID] }),
     });
-    render(<VoiceView editor={null} voice={fake.voice} />);
+    render(() => <VoiceView editor={null} voice={fake.voice} />);
 
     expect(cardOf(LIGHTEN.title)?.dataset.landing).toBeUndefined();
   });

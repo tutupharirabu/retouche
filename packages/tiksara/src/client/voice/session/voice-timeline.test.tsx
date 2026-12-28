@@ -1,9 +1,8 @@
-import "../../testing/instrument";
-import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { elementLabel } from "../../../protocol";
 import { passageRuns } from "../../../voice/spoken-timeline";
+import { screen } from "../../testing/dom";
 import { timeClipWords } from "./testing/fake-media-recorder";
 import {
   listening,

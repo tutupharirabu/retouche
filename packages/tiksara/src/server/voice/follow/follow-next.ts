@@ -132,8 +132,7 @@ async function deliverFrom(
       ? { ...(stored ?? EMPTY_FOLLOW), closedAt: null }
       : stored;
   const now = wait.now();
-  // Recorded in production, a session has no agent writing its cards: its words are all there is.
-  const isFast = session.live === "follow" || (await readFollowMode(folder));
+  const isFast = await readFollowMode(folder);
   const delivery = nextDelivery({ follow: reopened, isFast, now, session });
   const follow = delivery?.follow ?? reopened;
   if (follow !== stored) {

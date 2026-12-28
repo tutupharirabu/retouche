@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { computed, shallowRef, type ComputedRef } from "vue";
 
 import { isTextField } from "../../picker/aim/keyboard";
+import { afterRender } from "../../view/after-render";
 
 const TYPED_INPUTS = new Set([
   "email",
@@ -29,43 +30,44 @@ function typesSpace(event: KeyboardEvent): boolean {
   );
 }
 
-export function useHeldSpace(isActive: boolean): boolean {
-  const [isHeld, setIsHeld] = useState(false);
-
-  useEffect(() => {
-    if (!isActive) {
+export function useHeldSpace(isActive: () => boolean): ComputedRef<boolean> {
+  const isHeld = shallowRef(false);
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key !== " ") {
       return;
     }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== " ") {
+    if (event.type === "keyup") {
+      isHeld.value = false;
+    }
+    if (typesSpace(event)) {
+      return;
+    }
+    event.preventDefault();
+    if (event.type === "keydown") {
+      isHeld.value = true;
+    }
+  };
+  const release = () => {
+    isHeld.value = false;
+  };
+  afterRender(
+    () => [isActive()],
+    ([active]) => {
+      if (!active) {
         return;
       }
-      if (event.type === "keyup") {
-        setIsHeld(false);
-      }
-      if (typesSpace(event)) {
-        return;
-      }
-      event.preventDefault();
-      if (event.type === "keydown") {
-        setIsHeld(true);
-      }
-    };
-    const release = () => {
-      setIsHeld(false);
-    };
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("keyup", onKey, true);
-    window.addEventListener("blur", release);
-    document.addEventListener("visibilitychange", release);
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("keyup", onKey, true);
-      window.removeEventListener("blur", release);
-      document.removeEventListener("visibilitychange", release);
-      setIsHeld(false);
-    };
-  }, [isActive]);
-
-  return isActive && isHeld;
+      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("keyup", onKey, true);
+      window.addEventListener("blur", release);
+      document.addEventListener("visibilitychange", release);
+      return () => {
+        window.removeEventListener("keydown", onKey, true);
+        window.removeEventListener("keyup", onKey, true);
+        window.removeEventListener("blur", release);
+        document.removeEventListener("visibilitychange", release);
+        isHeld.value = false;
+      };
+    }
+  );
+  return computed(() => isActive() && isHeld.value);
 }

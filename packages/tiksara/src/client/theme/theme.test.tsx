@@ -1,13 +1,6 @@
-import "../testing/instrument";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  waitFor,
-  within,
-} from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { cleanup, fireEvent, render, waitFor, within } from "../testing/dom";
 import { openButton, overlay, Page } from "../testing/layer-page";
 import { stubSystemTheme } from "../testing/system-theme";
 
@@ -27,9 +20,9 @@ afterEach(() => {
 });
 
 async function openTheme(): Promise<HTMLElement> {
-  render(<Page headline="text-lg" />);
+  render(() => <Page headline="text-lg" />);
   const panel = await waitFor(overlay);
-  fireEvent.click(openButton(panel));
+  await fireEvent.click(openButton(panel));
   return within(panel).getByRole("button", { name: DARK_NAME });
 }
 
@@ -82,7 +75,7 @@ describe("the overlay's theme", () => {
 
   it("keeps the theme chosen in the panel over the app's on the next visit", async () => {
     document.documentElement.classList.add("dark");
-    fireEvent.click(await openTheme());
+    await fireEvent.click(await openTheme());
     cleanup();
     sessionStorage.clear();
 
@@ -92,8 +85,8 @@ describe("the overlay's theme", () => {
   it("follows the app again once switched back to the app's theme", async () => {
     document.documentElement.classList.add("dark");
     const toggle = await openTheme();
-    fireEvent.click(toggle);
-    fireEvent.click(toggle);
+    await fireEvent.click(toggle);
+    await fireEvent.click(toggle);
 
     document.documentElement.classList.replace("dark", "light");
 

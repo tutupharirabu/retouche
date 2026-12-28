@@ -1,7 +1,8 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { computed, shallowRef, type ComputedRef, type ShallowRef } from "vue";
 
 import type { VoiceAnalysisPreview } from "../../../../protocol";
 import { glideIn } from "../../../motion/height-glide";
+import { afterRender } from "../../../view/after-render";
 import type { Voice } from "../../voice";
 
 export type NextRunAnswer =
@@ -11,7 +12,7 @@ export type NextRunAnswer =
 interface NextRun {
   answer: NextRunAnswer | null;
   isBusy: boolean;
-  ref: RefObject<HTMLElement | null>;
+  ref: ShallowRef<HTMLElement | null>;
   retry: () => void;
 }
 
@@ -44,46 +45,54 @@ async function answerOf(
   }
 }
 
-function useAnswer(voice: Voice, request: string) {
-  const ref = useRef<HTMLElement>(null);
-  const [answered, setAnswered] = useState<{
+export function useNextRun(voice: () => Voice): ComputedRef<NextRun> {
+  const ref = shallowRef<HTMLElement | null>(null);
+  const attempt = shallowRef(0);
+  const request = computed(() => `${contentOf(voice())}#${attempt.value}`);
+  const answered = shallowRef<{
     answer: NextRunAnswer;
     request: string;
   } | null>(null);
-  const { images } = voice.preferences;
-  const { preview } = voice.actions;
 
-  useEffect(() => {
-    let isCurrent = true;
-    const load = async () => {
-      const answer = await answerOf(preview, images);
-      if (isCurrent) {
-        glideIn(ref, () => {
-          setAnswered({ answer, request });
-        });
-      }
-    };
-    void load();
-    return () => {
-      isCurrent = false;
-    };
-  }, [images, preview, request]);
-
-  return { answered, ref };
-}
-
-export function useNextRun(voice: Voice): NextRun {
-  const [attempt, setAttempt] = useState(0);
-  const request = `${contentOf(voice)}#${attempt}`;
-  const { answered, ref } = useAnswer(voice, request);
-  return {
-    answer: answered?.answer ?? null,
-    isBusy: answered?.request !== request,
-    ref,
-    retry: () => {
-      // The button leaves with the error, and Escape closes the tray only from inside it.
-      ref.current?.focus({ preventScroll: true });
-      setAttempt(attempt + 1);
+  afterRender(
+    () => {
+      const current = voice();
+      return [
+        current.preferences.images,
+        current.actions.preview,
+        request.value,
+      ] as const;
     },
+    ([images, preview, current]) => {
+      let isCurrent = true;
+      const load = async () => {
+        const answer = await answerOf(preview, images);
+        if (isCurrent) {
+          await glideIn(ref, () => {
+            answered.value = { answer, request: current };
+          });
+        }
+      };
+      void load();
+      return () => {
+        isCurrent = false;
+      };
+    }
+  );
+
+  const retry = () => {
+    // The button leaves with the error, and Escape closes the tray only from inside it.
+    ref.value?.focus({ preventScroll: true });
+    attempt.value += 1;
   };
+
+  return computed(() => {
+    const latest = answered.value;
+    return {
+      answer: latest?.answer ?? null,
+      isBusy: latest?.request !== request.value,
+      ref,
+      retry,
+    };
+  });
 }

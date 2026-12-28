@@ -44,7 +44,7 @@ The route answers only in development, to requests from the app's own origin.
 
 ## Rescanning
 
-The page is scanned again every second, so a hot update, a route change or a stylesheet edit shows up within a second. The inspector measures again when a hot update swaps the component or its call site. After an edit to CSS alone, reselect the override to measure its values again.
+The page is scanned again when its DOM changes, and every second besides, so a hot update, a route change or a stylesheet edit shows up within a second. The inspector measures again when a hot update swaps the component or its call site. After an edit to CSS alone, reselect the override to measure its values again.
 
 ## Large pages
 
@@ -66,4 +66,3 @@ How sessions listen, link speech to what you point at, store their data and run 
 - **JSX and render functions.** Their overrides are found and measured, but without a line number: only `.vue` templates are marked.
 - **`:style` bound to a string.** `:style="'font-size: 20px'"` is not read. A `style` attribute, an object and an array of objects are.
 - **Production builds.** The overlay reads what Vue keeps in development only.
-- **Recording on a deployed site.** It is [not available for Vue yet](live.md).

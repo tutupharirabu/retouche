@@ -1,3 +1,8 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import { EDITOR_NAME } from "../../code/code-panel";
+import { editorUrl } from "../../code/editor-url";
 import {
   cleanup,
   fireEvent,
@@ -5,12 +10,7 @@ import {
   screen,
   waitFor,
   within,
-} from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
-
-import { EDITOR_NAME } from "../../code/code-panel";
-import { editorUrl } from "../../code/editor-url";
+} from "../../testing/dom";
 import { captureClipboard } from "../../testing/layer-page";
 import { stubFigureCanvas } from "../testing/figure-canvas";
 import {
@@ -75,7 +75,7 @@ function feedbackCard(): HTMLElement {
 describe("a feedback card", () => {
   it("says what to change and when, leaving what was said to the sentence above it", () => {
     const { voice } = fakeVoice({ session: reviewed });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     const card = feedbackCard();
     expect(within(card).getByRole("heading").textContent).toBe(
@@ -92,7 +92,7 @@ describe("a feedback card", () => {
 
   it("opens the call site in the editor from the outlined element", () => {
     const { voice } = fakeVoice({ session: reviewed });
-    render(<VoiceView editor="vscode" voice={voice} />);
+    render(() => <VoiceView editor="vscode" voice={voice} />);
 
     const link = screen.getByRole("link", { name: EDITOR_NAME });
 
@@ -107,16 +107,16 @@ describe("a feedback card", () => {
 
   it("has no editor link when no editor is known", () => {
     const { voice } = fakeVoice({ session: reviewed });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     expect(screen.queryByRole("link", { name: EDITOR_NAME })).toBeNull();
   });
 
-  it("dismisses the feedback", () => {
+  it("dismisses the feedback", async () => {
     const { actions, voice } = fakeVoice({ session: reviewed });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
-    fireEvent.click(screen.getByRole("button", { name: DISMISS_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: DISMISS_NAME }));
 
     expect(actions.dismiss).toHaveBeenCalledWith("f1");
   });
@@ -133,7 +133,7 @@ function rowHolding(element: Element, text: string): Element | null {
 describe("a card's tools", () => {
   it("sit with the time, leaving the title and detail the whole card", () => {
     const { voice } = fakeVoice({ session: reviewed });
-    render(<VoiceView editor="vscode" voice={voice} />);
+    render(() => <VoiceView editor="vscode" voice={voice} />);
     const card = feedbackCard();
     const tools = [
       within(card).getByRole("button", { name: COPY_NAME }),
@@ -158,7 +158,7 @@ describe("a card's tools", () => {
         passages: [voicePassage("p1", { startMs: 75_000 })],
       }),
     });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
     const card = screen.getByRole("article");
     const copy = within(card).getByRole("button", { name: COPY_NAME });
 
@@ -176,7 +176,7 @@ describe("what a passage pointed at", () => {
         passages: [voicePassage("p1", { momentIds: ["m1"] })],
       }),
     });
-    render(<VoiceView editor="vscode" voice={voice} />);
+    render(() => <VoiceView editor="vscode" voice={voice} />);
 
     const pointed = screen.getByRole("list", { name: POINTED_NAME });
 
@@ -193,7 +193,7 @@ describe("what a passage pointed at", () => {
 describe("the screenshot", () => {
   it("asks for the screenshot until it arrives", () => {
     const { actions, voice } = fakeVoice({ session: reviewed });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     expect(actions.loadShot).toHaveBeenCalledWith("h1");
   });
@@ -203,14 +203,16 @@ describe("the screenshot", () => {
       session: reviewed,
       shotUrls: new Map([["h1", "blob:shot"]]),
     });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     expect(screen.queryByRole("dialog", { name: SHOT_NAME })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: FULL_SCREEN_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: FULL_SCREEN_NAME })
+    );
     const viewer = screen.getByRole("dialog", { name: SHOT_NAME });
     expect(viewer.querySelector("img")?.getAttribute("src")).toBe("blob:shot");
 
-    fireEvent.click(
+    await fireEvent.click(
       within(viewer).getByRole("button", { name: CLOSE_SHOT_NAME })
     );
 
@@ -224,10 +226,12 @@ describe("the screenshot", () => {
       session: reviewed,
       shotUrls: new Map([["h1", "blob:shot"]]),
     });
-    render(<VoiceView editor={null} voice={voice} />);
-    fireEvent.click(screen.getByRole("button", { name: FULL_SCREEN_NAME }));
+    render(() => <VoiceView editor={null} voice={voice} />);
+    await fireEvent.click(
+      screen.getByRole("button", { name: FULL_SCREEN_NAME })
+    );
 
-    fireEvent(
+    await fireEvent(
       screen.getByRole("dialog", { name: SHOT_NAME }),
       new Event("cancel", { cancelable: true })
     );
@@ -247,9 +251,9 @@ describe("copying the review", () => {
       shotUrls: new Map([["h1", SHOT_URL]]),
     });
     actions.uploadFigure.mockResolvedValue(FIGURE_PATH);
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
-    fireEvent.click(screen.getByRole("button", { name: COPY_ALL_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: COPY_ALL_NAME }));
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(
@@ -273,9 +277,9 @@ describe("copying the review", () => {
       session: reviewed,
       shotUrls: new Map([["h1", "blob:shot"]]),
     });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
-    fireEvent.click(screen.getByRole("button", { name: COPY_ALL_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: COPY_ALL_NAME }));
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(
@@ -298,13 +302,13 @@ describe("copying twice in a row", () => {
     actions.uploadFigure
       .mockReturnValueOnce(slow.promise)
       .mockResolvedValue(FIGURE_PATH);
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
-    fireEvent.click(screen.getByRole("button", { name: COPY_ALL_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: COPY_ALL_NAME }));
     await waitFor(() => {
       expect(actions.uploadFigure).toHaveBeenCalledOnce();
     });
-    fireEvent.click(
+    await fireEvent.click(
       within(feedbackCard()).getByRole("button", { name: COPY_NAME })
     );
     await screen.findByRole("button", { name: "Copied" });
@@ -321,8 +325,8 @@ const SHOT_PATH = voiceShot("h1").path;
 
 async function copiedReview(fake: FakeVoice): Promise<string> {
   const writeText = captureClipboard();
-  render(<VoiceView editor={null} voice={fake.voice} />);
-  fireEvent.click(screen.getByRole("button", { name: COPY_ALL_NAME }));
+  render(() => <VoiceView editor={null} voice={fake.voice} />);
+  await fireEvent.click(screen.getByRole("button", { name: COPY_ALL_NAME }));
   await waitFor(() => {
     expect(writeText).toHaveBeenCalledOnce();
   });

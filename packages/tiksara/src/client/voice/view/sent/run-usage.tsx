@@ -1,4 +1,5 @@
 import type { VoiceAnalysisRun, VoiceUsage } from "../../../../protocol";
+import { view } from "../../../view/view";
 
 type UsageField = keyof VoiceUsage;
 type Shown = Record<UsageField, string | null>;
@@ -76,31 +77,36 @@ export function runTokens(usage: VoiceUsage | null): string | null {
     : `${COMPACT.format(reported.reduce((sum, count) => sum + count))} tokens`;
 }
 
-export function RunUsage({ runs }: { runs: VoiceAnalysisRun[] }) {
-  const last = runs.at(-1);
-  if (last === undefined) {
-    return null;
+export const RunUsage = view<{ runs: VoiceAnalysisRun[] }>(
+  "RunUsage",
+  { runs: null },
+  (props) => () => {
+    const { runs } = props;
+    const last = runs.at(-1);
+    if (last === undefined) {
+      return null;
+    }
+    const lastParts = partsOf(lastRunOf(last.usage));
+    const sessionParts = runs.length > 1 ? partsOf(sessionOf(runs)) : [];
+    const isLabelled = sessionParts.length > 0;
+    return (
+      <>
+        {lastParts.length === 0 ? (
+          <span class="dt-voice-usage-line">
+            {last.agent.name} doesn’t report its token usage
+          </span>
+        ) : (
+          <span class="dt-voice-usage-line">
+            {isLabelled && "Last run: "}
+            {lastParts.join(" · ")}
+          </span>
+        )}
+        {isLabelled && (
+          <span class="dt-voice-usage-line">
+            Session: {sessionParts.join(" · ")}
+          </span>
+        )}
+      </>
+    );
   }
-  const lastParts = partsOf(lastRunOf(last.usage));
-  const sessionParts = runs.length > 1 ? partsOf(sessionOf(runs)) : [];
-  const isLabelled = sessionParts.length > 0;
-  return (
-    <>
-      {lastParts.length === 0 ? (
-        <span className="dt-voice-usage-line">
-          {last.agent.name} doesn’t report its token usage
-        </span>
-      ) : (
-        <span className="dt-voice-usage-line">
-          {isLabelled && "Last run: "}
-          {lastParts.join(" · ")}
-        </span>
-      )}
-      {isLabelled && (
-        <span className="dt-voice-usage-line">
-          Session: {sessionParts.join(" · ")}
-        </span>
-      )}
-    </>
-  );
-}
+);

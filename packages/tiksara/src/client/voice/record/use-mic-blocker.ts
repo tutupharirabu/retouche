@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { computed, shallowRef, type ComputedRef } from "vue";
 
+import { afterRender } from "../../view/after-render";
 import type { CaptureProblem } from "../voice";
 import { NO_MEDIA_DEVICES } from "./mic-level";
 
@@ -29,41 +30,46 @@ async function micFailureUnder(
 }
 
 // The microphone failure a recording would meet, when the browser already tells it before any prompt.
-export function useMicBlocker(isShown: boolean): CaptureProblem | null {
-  const [known, setKnown] = useState<CaptureProblem | null>(null);
+export function useMicBlocker(
+  isShown: () => boolean
+): ComputedRef<CaptureProblem | null> {
+  const known = shallowRef<CaptureProblem | null>(null);
   const hasMediaDevices = "mediaDevices" in navigator;
 
-  useEffect(() => {
-    if (!(isShown && hasMediaDevices)) {
-      return;
+  afterRender(
+    () => [isShown(), hasMediaDevices],
+    ([shown, hasDevices]) => {
+      if (!(shown && hasDevices)) {
+        return;
+      }
+      let isCurrent = true;
+      let permission: PermissionStatus | null = null;
+      const recheck = async () => {
+        const failure = await micFailureUnder(permission);
+        if (isCurrent) {
+          known.value = failure;
+        }
+      };
+      const onChange = () => {
+        void recheck();
+      };
+      const watch = async () => {
+        permission = await micPermission();
+        if (isCurrent) {
+          permission?.addEventListener("change", onChange);
+          await recheck();
+        }
+      };
+      const devices = navigator.mediaDevices;
+      devices.addEventListener("devicechange", onChange);
+      void watch();
+      return () => {
+        isCurrent = false;
+        devices.removeEventListener("devicechange", onChange);
+        permission?.removeEventListener("change", onChange);
+      };
     }
-    let isCurrent = true;
-    let permission: PermissionStatus | null = null;
-    const recheck = async () => {
-      const failure = await micFailureUnder(permission);
-      if (isCurrent) {
-        setKnown(failure);
-      }
-    };
-    const onChange = () => {
-      void recheck();
-    };
-    const watch = async () => {
-      permission = await micPermission();
-      if (isCurrent) {
-        permission?.addEventListener("change", onChange);
-        await recheck();
-      }
-    };
-    const devices = navigator.mediaDevices;
-    devices.addEventListener("devicechange", onChange);
-    void watch();
-    return () => {
-      isCurrent = false;
-      devices.removeEventListener("devicechange", onChange);
-      permission?.removeEventListener("change", onChange);
-    };
-  }, [isShown, hasMediaDevices]);
+  );
 
-  return hasMediaDevices ? known : NO_MEDIA_DEVICES;
+  return computed(() => (hasMediaDevices ? known.value : NO_MEDIA_DEVICES));
 }

@@ -1,15 +1,6 @@
-import "../testing/instrument";
 import { setTimeout as delay } from "node:timers/promises";
 
-import {
-  cleanup,
-  fireEvent,
-  render,
-  waitFor,
-  within,
-} from "@testing-library/react";
 import { http } from "msw";
-import type { ReactNode } from "react";
 import {
   afterEach,
   beforeAll,
@@ -28,8 +19,16 @@ import {
 } from "../../protocol";
 import type { TiksaraConfig } from "../../rules/define-config";
 import Layer from "../layer";
-import { lens, openButton, overlay, stubTopmost } from "../testing/layer-page";
+import { cleanup, fireEvent, render, waitFor, within } from "../testing/dom";
+import {
+  lens,
+  openButton,
+  overlay,
+  stubTopmost,
+  writtenAt,
+} from "../testing/layer-page";
 import { network } from "../testing/network";
+import { view } from "../view/view";
 
 const PLACES = new Map<string, DOMRect>();
 
@@ -69,42 +68,40 @@ function rounded(radius: number) {
   };
 }
 
-function Card({ children }: { children: ReactNode }) {
-  return (
-    <section
-      data-place="card"
-      style={{ ...rounded(14), backgroundColor: "white" }}
-    >
-      {children}
-    </section>
-  );
-}
+const Card = view("Card", {}, (_props, { slots }) => () => (
+  <section
+    data-place="card"
+    style={{ ...rounded(14), backgroundColor: "white" }}
+  >
+    {slots.default?.()}
+  </section>
+));
 
 const BUTTON_CLASSES = "rounded-lg transition-[border-radius] px-3";
 
-function Button() {
-  return (
-    <button
-      className={BUTTON_CLASSES}
-      data-place="button"
-      style={{ ...rounded(10), backgroundColor: "rgb(240, 240, 240)" }}
-      type="button"
-    >
-      Save
-    </button>
-  );
-}
+const Button = view("Button", {}, () => () => (
+  <button
+    class={BUTTON_CLASSES}
+    data-place="button"
+    style={{ ...rounded(10), backgroundColor: "rgb(240, 240, 240)" }}
+    type="button"
+  >
+    Save
+  </button>
+));
 
-function CardPage({ config }: { config: TiksaraConfig }) {
-  return (
+const CardPage = view<{ config: TiksaraConfig }>(
+  "CardPage",
+  { config: null },
+  (props) => () => (
     <>
       <Card>
-        <Button />
+        <Button {...writtenAt(2, "/repo/src/button.tsx")} />
       </Card>
-      <Layer config={config} />
+      <Layer config={props.config} />
     </>
-  );
-}
+  )
+);
 
 async function cornerRow(panel: HTMLElement): Promise<HTMLElement> {
   const list = await within(panel).findByRole("region", { name: "Corners" });
@@ -115,23 +112,23 @@ const watching: TiksaraConfig = { components: ["Text"] };
 
 describe("a button rounder than the card corner it sits in", () => {
   it("is counted by the Corners lens and listed with what its corner wants", async () => {
-    render(<CardPage config={watching} />);
+    render(() => <CardPage config={watching} />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
 
     await waitFor(() => {
       expect(lens(panel, /corners/i).textContent).toContain("1");
     });
-    fireEvent.click(lens(panel, /corners/i));
+    await fireEvent.click(lens(panel, /corners/i));
     const row = await cornerRow(panel);
     expect(row.textContent).toContain("wants 2px");
   });
 
   it("opens on both elements, the one in the corner and its container", async () => {
-    render(<CardPage config={watching} />);
+    render(() => <CardPage config={watching} />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
-    fireEvent.click(await cornerRow(panel));
+    await fireEvent.click(openButton(panel));
+    await fireEvent.click(await cornerRow(panel));
 
     const fit = await within(panel).findByRole("region", { name: /corner/i });
     expect(fit.textContent).toContain("14px");
@@ -150,10 +147,10 @@ describe("a button rounder than the card corner it sits in", () => {
   });
 
   it("draws its corner inside the container's, beside the corner that would fit", async () => {
-    render(<CardPage config={watching} />);
+    render(() => <CardPage config={watching} />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
-    fireEvent.click(await cornerRow(panel));
+    await fireEvent.click(openButton(panel));
+    await fireEvent.click(await cornerRow(panel));
 
     const fit = await within(panel).findByRole("region", { name: /corner/i });
     const drawing = within(fit).getByRole("img");
@@ -173,7 +170,7 @@ describe("the arrow on a corner misfit", () => {
     "points into the corner that breaks $place from the side the page has room on",
     async ({ aim, offset }) => {
       placeCardAt(offset);
-      render(<CardPage config={watching} />);
+      render(() => <CardPage config={watching} />);
       const page = within(await waitFor(overlay));
 
       const dot = await page.findByRole("button", {
@@ -187,25 +184,27 @@ describe("the arrow on a corner misfit", () => {
 
 describe("a corner misfit on the page", () => {
   it("puts a dot on the corner that breaks, which opens it", async () => {
-    render(<CardPage config={watching} />);
+    render(() => <CardPage config={watching} />);
     const page = within(await waitFor(overlay));
 
     const dot = await page.findByRole("button", {
       name: /Button in Card wants 2px/,
     });
     expect(dot.style.translate).toBe("12px 12px");
-    fireEvent.click(dot);
+    await fireEvent.click(dot);
 
     await page.findByRole("region", { name: /corner/i });
   });
 
   it("steps aside while the area holding its corner scrolls, and comes back once it stops", async () => {
-    render(<CardPage config={watching} />);
+    render(() => <CardPage config={watching} />);
     const page = within(await waitFor(overlay));
     const misfit = /Button in Card wants 2px/;
     const dot = await page.findByRole("button", { name: misfit });
 
-    fireEvent.scroll(document.querySelector('[data-place="card"]') ?? document);
+    await fireEvent.scroll(
+      document.querySelector('[data-place="card"]') ?? document
+    );
 
     expect(page.queryByRole("button", { name: misfit })).toBeNull();
     await expect(page.findByRole("button", { name: misfit })).resolves.toBe(
@@ -214,16 +213,16 @@ describe("a corner misfit on the page", () => {
   });
 
   it("is left alone once an allow entry keeps its corners", async () => {
-    render(
+    render(() => (
       <CardPage
         config={{
           allow: [{ component: "Button", corners: true }],
           components: ["Text"],
         }}
       />
-    );
+    ));
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
 
     await within(panel).findByText(/no overrides/i);
     expect(
@@ -235,16 +234,16 @@ describe("a corner misfit on the page", () => {
 describe("a corner its container clips away", () => {
   it("has no dot", async () => {
     PLACES.set("clip", new DOMRect(40, 0, 100, 200));
-    render(
+    render(() => (
       <div
         data-place="clip"
         style={{ overflowX: "hidden", overflowY: "hidden" }}
       >
         <CardPage config={watching} />
       </div>
-    );
+    ));
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     await cornerRow(panel);
 
     expect(
@@ -255,7 +254,7 @@ describe("a corner its container clips away", () => {
 
 describe("a corner dot in a scrolling area", () => {
   it("holds its place while the area scrolls, and comes back where the area scrolled its corner to", async () => {
-    render(<CardPage config={watching} />);
+    render(() => <CardPage config={watching} />);
     const page = within(await waitFor(overlay));
     const misfit = /Button in Card wants 2px/;
     const dot = await page.findByRole("button", { name: misfit });
@@ -271,7 +270,7 @@ describe("a corner dot in a scrolling area", () => {
         { value: () => box }
       );
     }
-    fireEvent.scroll(card);
+    await fireEvent.scroll(card);
     await delay(50);
     expect(dot.style.translate).toBe("12px 12px");
 
@@ -286,7 +285,7 @@ describe("a corner dot in a scrolling area", () => {
 
 describe("a corner dot behind a modal", () => {
   it("hides while the modal covers its corner, and comes back once it closes", async () => {
-    render(<CardPage config={watching} />);
+    render(() => <CardPage config={watching} />);
     const page = within(await waitFor(overlay));
     const misfit = /Button in Card wants 2px/;
     const dot = await page.findByRole("button", { name: misfit });
@@ -294,12 +293,12 @@ describe("a corner dot behind a modal", () => {
     let isOpen = true;
     stubTopmost(() => (isOpen ? backdrop : null));
 
-    fireEvent.scroll(window);
+    await fireEvent.scroll(window);
     await waitFor(() => {
       expect(page.queryByRole("button", { name: misfit })).toBeNull();
     });
     isOpen = false;
-    fireEvent.scroll(window);
+    await fireEvent.scroll(window);
 
     await expect(page.findByRole("button", { name: misfit })).resolves.toBe(
       dot
@@ -335,10 +334,10 @@ function serveButtonSource(): void {
 describe("the code of a corner that doesn't fit", () => {
   it("highlights the classes that round the corner, not those that animate it", async () => {
     serveButtonSource();
-    render(<CardPage config={watching} />);
+    render(() => <CardPage config={watching} />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
-    fireEvent.click(await cornerRow(panel));
+    await fireEvent.click(openButton(panel));
+    await fireEvent.click(await cornerRow(panel));
 
     const fit = await within(panel).findByRole("region", { name: /corner/i });
     const callSite = within(fit)
@@ -357,12 +356,12 @@ describe("the code of a corner that doesn't fit", () => {
 
 describe("a corner dot under the pointer", () => {
   it("holds still while the page shifts its corner, and follows it once the pointer moves on", async () => {
-    render(<CardPage config={watching} />);
+    render(() => <CardPage config={watching} />);
     const page = within(await waitFor(overlay));
     const dot = await page.findByRole("button", { name: /Button in Card/ });
     const underPointer = dot.style.translate;
 
-    fireEvent.pointerOver(dot);
+    await fireEvent.pointerOver(dot);
     for (const [place, box] of [
       ["card", new DOMRect(0, 40, 300, 200)],
       ["button", new DOMRect(12, 52, 80, 32)],
@@ -373,11 +372,11 @@ describe("a corner dot under the pointer", () => {
         { value: () => box }
       );
     }
-    fireEvent.scroll(document);
+    await fireEvent.scroll(document);
     await delay(100);
     expect(dot.style.translate).toBe(underPointer);
 
-    fireEvent.pointerOut(dot);
+    await fireEvent.pointerOut(dot);
     expect(dot.style.translate).not.toBe(underPointer);
   });
 });

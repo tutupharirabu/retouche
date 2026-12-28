@@ -1,13 +1,12 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
 import {
-  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
-} from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-
+} from "../../../testing/dom";
 import { pickOption } from "../../../testing/select-field";
 import {
   fakeVoice,
@@ -28,8 +27,6 @@ import { KEEPS_NAME } from "../start/voice-start";
 import { VoiceHarness } from "../testing/voice-harness";
 import { SESSIONS_NAME } from "./voice-head";
 
-afterEach(cleanup);
-
 const spoken = voiceSession({
   passages: [
     voicePassage("p1", { startMs: 1000, text: "The header feels heavy" }),
@@ -43,7 +40,7 @@ function picker(name: string): HTMLElement {
 describe("the start of a session", () => {
   it("says what a session keeps and asks nothing before recording", () => {
     const { voice } = fakeVoice();
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
     const keeps = screen.getByRole("list", { name: KEEPS_NAME });
     expect(within(keeps).getAllByRole("listitem")).toHaveLength(3);
@@ -54,7 +51,7 @@ describe("the start of a session", () => {
   it("leaves the screenshots per run to the agent's choices", () => {
     const { voice } = fakeVoice();
     const preferences = { ...voice.preferences, images: 5 };
-    render(<VoiceHarness voice={{ ...voice, preferences }} />);
+    render(() => <VoiceHarness voice={{ ...voice, preferences }} />);
 
     const keeps = screen.getByRole("list", { name: KEEPS_NAME });
     expect(keeps.textContent).not.toContain("5");
@@ -64,10 +61,10 @@ describe("the start of a session", () => {
 describe("how the session listens", () => {
   it("is picked beside the record button, and stays open to compare the ways", async () => {
     const { actions, voice } = fakeVoice({ hearings: ["browser", "device"] });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
     const listening = picker(LISTENING_NAME);
 
-    fireEvent.click(listening);
+    await fireEvent.click(listening);
     expect(listening.getAttribute("aria-expanded")).toBe("true");
     await pickOption(SPEECH_TO_TEXT_NAME, DEVICE_NAME);
 
@@ -77,11 +74,11 @@ describe("how the session listens", () => {
 
   it("folds away on Escape, back to its button", async () => {
     const { voice } = fakeVoice({ hearings: ["browser", "device"] });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
     const listening = picker(LISTENING_NAME);
-    fireEvent.click(listening);
+    await fireEvent.click(listening);
 
-    fireEvent.keyDown(
+    await fireEvent.keyDown(
       screen.getByRole("combobox", { name: SPEECH_TO_TEXT_NAME }),
       { key: "Escape" }
     );
@@ -96,14 +93,14 @@ describe("how the session listens", () => {
 });
 
 describe("the language a session listens in", () => {
-  it("offers only its language while recording", () => {
+  it("offers only its language while recording", async () => {
     const { voice } = fakeVoice({
       hearings: ["browser", "device"],
       phase: "recording",
     });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
-    fireEvent.click(picker(LISTENING_NAME));
+    await fireEvent.click(picker(LISTENING_NAME));
 
     expect(
       screen.queryByRole("combobox", { name: SPEECH_TO_TEXT_NAME })
@@ -113,15 +110,15 @@ describe("the language a session listens in", () => {
 
   it("saves the language it listens for", async () => {
     const { actions, voice } = fakeVoice();
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
-    fireEvent.click(picker(LISTENING_NAME));
+    await fireEvent.click(picker(LISTENING_NAME));
     await pickOption(LANGUAGE_NAME, "French (France)");
 
     expect(actions.setPreferences).toHaveBeenCalledWith({ language: "fr-FR" });
   });
 
-  it("is asked only of a way to listen that takes it", () => {
+  it("is asked only of a way to listen that takes it", async () => {
     const { voice } = fakeVoice({
       hearings: ["browser"],
       transcribers: [{ id: "groq", name: "Groq", source: "saved" }],
@@ -131,9 +128,9 @@ describe("the language a session listens in", () => {
       hearing: "transcriber" as const,
       transcriber: "groq",
     };
-    render(<VoiceHarness voice={{ ...voice, preferences }} />);
+    render(() => <VoiceHarness voice={{ ...voice, preferences }} />);
 
-    fireEvent.click(picker(LISTENING_NAME));
+    await fireEvent.click(picker(LISTENING_NAME));
 
     expect(
       screen.getByRole("combobox", { name: SPEECH_TO_TEXT_NAME }).textContent
@@ -147,7 +144,7 @@ describe("the language a session listens in", () => {
       ...voice.preferences,
       hearing: "transcriber" as const,
     };
-    render(<VoiceHarness voice={{ ...voice, preferences }} />);
+    render(() => <VoiceHarness voice={{ ...voice, preferences }} />);
 
     expect(screen.queryByRole("button", { name: LISTENING_NAME })).toBeNull();
   });
@@ -156,9 +153,9 @@ describe("the language a session listens in", () => {
 describe("the agent that writes the feedback", () => {
   it("is picked beside the record button among the agents installed", async () => {
     const { actions, voice } = fakeVoice();
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
-    fireEvent.click(picker(WRITER_NAME));
+    await fireEvent.click(picker(WRITER_NAME));
     await pickOption(AGENT_SELECT_NAME, "Codex");
 
     expect(actions.setPreferences).toHaveBeenCalledWith({ agent: "codex" });
@@ -166,19 +163,19 @@ describe("the agent that writes the feedback", () => {
 
   it("names the chosen agent on its button", () => {
     const { voice } = fakeVoice();
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
     expect(picker(WRITER_NAME).textContent).toContain("Claude Code");
   });
 
   it("saves when it writes and the screenshots it attaches", async () => {
     const { actions, voice } = fakeVoice();
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
-    fireEvent.click(picker(WRITER_NAME));
-    fireEvent.click(screen.getByRole("switch", { name: LIVE_NAME }));
+    await fireEvent.click(picker(WRITER_NAME));
+    await fireEvent.click(screen.getByRole("switch", { name: LIVE_NAME }));
     const count = screen.getByRole("textbox", { name: SCREENSHOTS_NAME });
-    fireEvent.change(count, { target: { value: "2" } });
+    await fireEvent.change(count, { target: { value: "2" } });
 
     expect(actions.setPreferences.mock.calls).toStrictEqual([
       [{ isLive: true }],
@@ -190,13 +187,16 @@ describe("the agent that writes the feedback", () => {
 describe("the pickers while recording", () => {
   it("fold away on Escape, back to their button", async () => {
     const { voice } = fakeVoice({ phase: "recording" });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
     const open = picker(LISTENING_NAME);
-    fireEvent.click(open);
+    await fireEvent.click(open);
 
-    fireEvent.keyDown(screen.getByRole("combobox", { name: LANGUAGE_NAME }), {
-      key: "Escape",
-    });
+    await fireEvent.keyDown(
+      screen.getByRole("combobox", { name: LANGUAGE_NAME }),
+      {
+        key: "Escape",
+      }
+    );
 
     expect(screen.queryByRole("combobox", { name: LANGUAGE_NAME })).toBeNull();
     await waitFor(() => {
@@ -206,7 +206,7 @@ describe("the pickers while recording", () => {
 
   it("stay reachable while recording, unlike the saved sessions", () => {
     const { voice } = fakeVoice({ phase: "recording" });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
     expect(picker(LISTENING_NAME)).toBeTruthy();
     expect(picker(WRITER_NAME)).toBeTruthy();
@@ -215,18 +215,18 @@ describe("the pickers while recording", () => {
 });
 
 describe("a recording that ends because of how it listens", () => {
-  it("opens the ways to listen when the browser returns no words", () => {
+  it("opens the ways to listen when the browser returns no words", async () => {
     const { voice } = fakeVoice({
       hearings: ["browser", "device"],
       phase: "recording",
     });
-    const { rerender } = render(<VoiceHarness voice={voice} />);
+    const { rerender } = render(() => <VoiceHarness voice={voice} />);
 
-    rerender(
+    await rerender(() => (
       <VoiceHarness
         voice={{ ...voice, phase: "idle", problem: "speech-silent" }}
       />
-    );
+    ));
 
     expect(picker(LISTENING_NAME).getAttribute("aria-expanded")).toBe("true");
     expect(
@@ -234,29 +234,29 @@ describe("a recording that ends because of how it listens", () => {
     ).toBeTruthy();
   });
 
-  it("opens the language when the browser doesn't know it", () => {
+  it("opens the language when the browser doesn't know it", async () => {
     const { voice } = fakeVoice({ phase: "recording" });
-    const { rerender } = render(<VoiceHarness voice={voice} />);
+    const { rerender } = render(() => <VoiceHarness voice={voice} />);
 
-    rerender(
+    await rerender(() => (
       <VoiceHarness
         voice={{ ...voice, phase: "idle", problem: "speech-language" }}
       />
-    );
+    ));
 
     expect(picker(LISTENING_NAME).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("combobox", { name: LANGUAGE_NAME })).toBeTruthy();
   });
 
-  it("opens the ways to listen in place of the session's own choice when recording more fails", () => {
+  it("opens the ways to listen in place of the session's own choice when recording more fails", async () => {
     const { voice } = fakeVoice({ phase: "starting", session: spoken });
-    const { rerender } = render(<VoiceHarness voice={voice} />);
+    const { rerender } = render(() => <VoiceHarness voice={voice} />);
 
-    rerender(
+    await rerender(() => (
       <VoiceHarness
         voice={{ ...voice, phase: "idle", problem: "speech-network" }}
       />
-    );
+    ));
 
     expect(picker(LISTENING_NAME).getAttribute("aria-expanded")).toBe("true");
     expect(
@@ -266,7 +266,7 @@ describe("a recording that ends because of how it listens", () => {
 
   it("opens nothing for a problem shown before any recording", () => {
     const { voice } = fakeVoice({ problem: "unsupported" });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
     expect(picker(LISTENING_NAME).getAttribute("aria-expanded")).toBe("false");
   });
@@ -284,11 +284,13 @@ describe("a recording that pauses because of how it listens", () => {
     ],
   ] as const)(
     "opens the listening tray with what changes it when a recording pauses on %s",
-    (problem, fix) => {
+    async (problem, fix) => {
       const { voice } = fakeVoice({ phase: "recording", session: spoken });
-      const { rerender } = render(<VoiceHarness voice={voice} />);
+      const { rerender } = render(() => <VoiceHarness voice={voice} />);
 
-      rerender(<VoiceHarness voice={{ ...voice, phase: "paused", problem }} />);
+      await rerender(() => (
+        <VoiceHarness voice={{ ...voice, phase: "paused", problem }} />
+      ));
 
       expect(picker(LISTENING_NAME).getAttribute("aria-expanded")).toBe("true");
       expect(fix()).toBeTruthy();
@@ -306,7 +308,7 @@ describe("the day a session was recorded", () => {
   function titleOn(startedAt: Date): string {
     vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
     const session = { ...spoken, startedAt: startedAt.getTime() };
-    render(<VoiceHarness voice={fakeVoice({ session }).voice} />);
+    render(() => <VoiceHarness voice={fakeVoice({ session }).voice} />);
     const { textContent } = screen.getByRole("heading", { level: 2 });
     return textContent.replaceAll("\u202F", " ");
   }

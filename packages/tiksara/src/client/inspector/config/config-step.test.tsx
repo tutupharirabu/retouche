@@ -1,13 +1,6 @@
-import "../../testing/instrument";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  waitFor,
-  within,
-} from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { cleanup, fireEvent, render, waitFor, within } from "../../testing/dom";
 import {
   byWholeText,
   codeStep,
@@ -48,10 +41,10 @@ afterEach(() => {
 });
 
 async function configStep(): Promise<HTMLElement> {
-  render(<Page headline="text-lg" />);
+  render(() => <Page headline="text-lg" />);
   const panel = await waitFor(overlay);
-  fireEvent.click(openButton(panel));
-  fireEvent.click(
+  await fireEvent.click(openButton(panel));
+  await fireEvent.click(
     await within(panel).findByRole("button", { name: /Pricing/ })
   );
   return await waitFor(() => codeStep(panel, /config/i));
@@ -74,7 +67,7 @@ describe("the config step", () => {
     expect(within(step).getByText(byWholeText(/"text-lg"/))).toBeTruthy();
     expect(within(step).queryByText(/^import/)).toBeNull();
 
-    fireEvent.click(within(step).getByRole("button", { name: /above/i }));
+    await fireEvent.click(within(step).getByRole("button", { name: /above/i }));
 
     expect(within(step).getByText(/^import/)).toBeTruthy();
   });

@@ -1,4 +1,4 @@
-import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
+import { computed, type ComputedRef, type Ref, shallowRef, watch } from "vue";
 
 import { type AgentChoices, ENDPOINTS } from "../../../protocol";
 import {
@@ -9,6 +9,7 @@ import {
   applyStatusSchema,
 } from "../../../voice/apply/apply-wire";
 import { callDevRoute, streamDevRoute } from "../../route/dev-route";
+import { afterRender } from "../../view/after-render";
 import { type EditLog, withLine } from "./edit-log";
 
 // Notices a run started from another tab, or a harness that died without a word.
@@ -130,45 +131,58 @@ function runAtOf({ status }: EditState): number | null {
   return status?.run?.startedAt ?? null;
 }
 
-type SetEditState = Dispatch<SetStateAction<EditState>>;
+type SetEditState = (change: (current: EditState) => EditState) => void;
 
-function usePolledStatus(isOffered: boolean, setState: SetEditState): void {
-  useEffect(() => {
-    if (!isOffered) {
-      return;
-    }
-    const aborter = new AbortController();
-    const poll = async () => {
-      const status = await readStatus(aborter.signal);
-      if (status !== null && !aborter.signal.aborted) {
-        setState((current) => ({ ...current, status }));
+function usePolledStatus(
+  isOffered: () => boolean,
+  setState: SetEditState
+): void {
+  afterRender(
+    () => [isOffered()],
+    ([isPolled]) => {
+      if (!isPolled) {
+        return;
       }
-    };
-    void poll();
-    const timer = window.setInterval(() => {
+      const aborter = new AbortController();
+      const poll = async () => {
+        const status = await readStatus(aborter.signal);
+        if (status !== null && !aborter.signal.aborted) {
+          setState((current) => ({ ...current, status }));
+        }
+      };
       void poll();
-    }, STATUS_EVERY_MS);
-    return () => {
-      aborter.abort();
-      window.clearInterval(timer);
-    };
-  }, [isOffered, setState]);
+      const timer = window.setInterval(() => {
+        void poll();
+      }, STATUS_EVERY_MS);
+      return () => {
+        aborter.abort();
+        window.clearInterval(timer);
+      };
+    }
+  );
 }
 
-function useFollowedLog(startedAt: number | null, setState: SetEditState) {
-  useEffect(() => {
-    if (startedAt === null) {
-      return;
+function useFollowedLog(
+  isOffered: () => boolean,
+  attachedAt: Readonly<Ref<number | null>>,
+  setState: SetEditState
+): void {
+  const onLog = (log: EditLog | null) => {
+    setState((current) => ({ ...current, log }));
+  };
+  afterRender(
+    () => [isOffered() ? attachedAt.value : null] as const,
+    ([startedAt]) => {
+      if (startedAt === null) {
+        return;
+      }
+      const aborter = new AbortController();
+      void followLog(startedAt, onLog, aborter.signal);
+      return () => {
+        aborter.abort();
+      };
     }
-    const aborter = new AbortController();
-    const onLog = (log: EditLog | null) => {
-      setState((current) => ({ ...current, log }));
-    };
-    void followLog(startedAt, onLog, aborter.signal);
-    return () => {
-      aborter.abort();
-    };
-  }, [startedAt, setState]);
+  );
 }
 
 // Once the route took a request, only a stop still stands: the run takes a while to leave.
@@ -195,7 +209,7 @@ function sender(setState: SetEditState) {
 
 function editActions(
   setState: SetEditState,
-  session: string | null
+  session: () => string | null
 ): Omit<Edits, "refusal" | "run"> {
   const send = sender(setState);
   return {
@@ -203,7 +217,7 @@ function editActions(
       await send({ id, kind: "answer", optionId }),
     start: (agent, settings) => {
       setState((current) => ({ ...current, asked: { kind: "starting" } }));
-      void send({ agent, kind: "start", session, settings });
+      void send({ agent, kind: "start", session: session(), settings });
     },
     steer: (settings) => {
       void send({ kind: "settings", settings });
@@ -226,25 +240,38 @@ function refusalOf(state: EditState): string | null {
 }
 
 /** Edit mode for this project: whether it runs, what its agent does, and the controls the page has over it. `session` is the one the page shows. */
-export function useEdits(isOffered: boolean, session: string | null): Edits {
-  const [state, setState] = useState<EditState>({
+export function useEdits(
+  isOffered: () => boolean,
+  session: () => string | null
+): ComputedRef<Edits> {
+  const state = shallowRef<EditState>({
     asked: null,
     log: null,
     status: null,
   });
-  // The run stays attached after it ends, so its exit line still arrives.
-  const [attachedAt, setAttachedAt] = useState<number | null>(null);
-  const runAt = runAtOf(state);
-  if (runAt !== null && runAt !== attachedAt) {
-    setAttachedAt(runAt);
-  }
-  usePolledStatus(isOffered, setState);
-  useFollowedLog(isOffered ? attachedAt : null, setState);
-  return {
-    ...editActions(setState, session),
-    refusal: refusalOf(state),
-    run: editRun(state),
+  const setState: SetEditState = (change) => {
+    state.value = change(state.value);
   };
+  // The run stays attached after it ends, so its exit line still arrives.
+  const runAt = computed(() => runAtOf(state.value));
+  const attachedAt = shallowRef<number | null>(null);
+  watch(
+    runAt,
+    (at) => {
+      if (at !== null) {
+        attachedAt.value = at;
+      }
+    },
+    { immediate: true }
+  );
+  usePolledStatus(isOffered, setState);
+  useFollowedLog(isOffered, attachedAt, setState);
+  const actions = editActions(setState, session);
+  return computed(() => ({
+    ...actions,
+    refusal: refusalOf(state.value),
+    run: editRun(state.value),
+  }));
 }
 
 function liveRun(

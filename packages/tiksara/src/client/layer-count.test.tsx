@@ -1,15 +1,14 @@
-import "./testing/instrument";
-import { cleanup, render, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import Layer from "./layer";
+import { cleanup, render, waitFor } from "./testing/dom";
 import {
   config,
   giveElementsSize,
   openButton,
   overlay,
 } from "./testing/layer-page";
+import { view } from "./view/view";
 
 const PLACED_BOXES = new Map([
   ["button", new DOMRect(212, 212, 80, 32)],
@@ -31,13 +30,11 @@ function rounded(radius: number) {
   };
 }
 
-function RoundedCard({ children }: { children: ReactNode }) {
-  return (
-    <section data-place="card" style={rounded(14)}>
-      {children}
-    </section>
-  );
-}
+const RoundedCard = view("RoundedCard", {}, (_props, { slots }) => () => (
+  <section data-place="card" style={rounded(14)}>
+    {slots.default?.()}
+  </section>
+));
 
 function NestedButton() {
   return (
@@ -60,14 +57,14 @@ afterEach(() => {
 
 describe("the count on the bar", () => {
   it("counts a nested corner that breaks, instead of showing the page as clean", async () => {
-    render(
+    render(() => (
       <>
         <RoundedCard>
           <NestedButton />
         </RoundedCard>
         <Layer config={config} />
       </>
-    );
+    ));
     const layer = await waitFor(overlay);
 
     await waitFor(() => {

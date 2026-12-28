@@ -1,22 +1,28 @@
-import { Tooltip } from "@base-ui/react/tooltip";
 import {
   type CSSProperties,
-  type RefObject,
-  use,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { flushSync } from "react-dom";
+  type ComputedRef,
+  type Ref,
+  type ShallowRef,
+  computed,
+  defineComponent,
+  shallowRef,
+  type VNodeChild,
+} from "vue";
 
 import { cssPixels } from "../../css-pixels";
 import { ElementOutline } from "../../dots/element-outline";
 import { onPageLayoutChange, useIsScrolling } from "../../dots/page-layout";
 import { type ClipCache, clippedBox, isCovered } from "../../dots/visible-box";
 import { presence } from "../../motion/presence";
+import {
+  Tooltip,
+  type TooltipTriggerProps,
+} from "../../shell/floating/tooltip";
 import { claimLostFocus } from "../../shell/focused-element";
 import { useHeldWhileHovered } from "../../shell/hover-target";
-import { PopupContainer } from "../../shell/portal/overlay-root";
+import { afterRender } from "../../view/after-render";
+import { attached } from "../../view/attached";
+import { view } from "../../view/view";
 import { visibleViewport } from "../aim/visible-viewport";
 
 export interface MarkedNote<Id extends number | string> {
@@ -123,29 +129,30 @@ function sameAnchors(a: MarkerAnchor[], b: MarkerAnchor[]): boolean {
 }
 
 function useMarkerAnchors(
-  layerRef: RefObject<HTMLElement | null>,
-  notes: readonly AnyNote[]
-): MarkerAnchor[] {
-  const [anchors, setAnchors] = useState<MarkerAnchor[]>([]);
-  const published = useRef(anchors);
-  useEffect(() => {
-    const update = () => {
-      const layer = layerRef.current;
-      if (!layer) {
-        return;
-      }
-      const next = measure(notes, layer.getBoundingClientRect());
-      if (!sameAnchors(published.current, next)) {
-        published.current = next;
-        setAnchors(next);
-      }
-    };
-    update();
-    return onPageLayoutChange(() => {
-      flushSync(update);
-    });
-  }, [layerRef, notes]);
-  return anchors;
+  layerRef: Readonly<Ref<HTMLElement | null>>,
+  notes: () => readonly AnyNote[]
+): ComputedRef<MarkerAnchor[]> {
+  const anchors = shallowRef<MarkerAnchor[]>([]);
+  let published: MarkerAnchor[] = anchors.value;
+  const update = () => {
+    const layer = layerRef.value;
+    if (!layer) {
+      return;
+    }
+    const next = measure(notes(), layer.getBoundingClientRect());
+    if (!sameAnchors(published, next)) {
+      published = next;
+      anchors.value = next;
+    }
+  };
+  afterRender(
+    () => [layerRef.value, notes()] as const,
+    () => {
+      update();
+      return onPageLayoutChange(update);
+    }
+  );
+  return computed(() => anchors.value);
 }
 
 function markerStyle({ isClipped, x, y }: MarkerAnchor): CSSProperties {
@@ -156,48 +163,24 @@ function markerStyle({ isClipped, x, y }: MarkerAnchor): CSSProperties {
 }
 
 function useFocusAfterEditing(
-  isEditing: boolean,
-  isPicking: boolean
-): RefObject<HTMLButtonElement | null> {
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const wasEditing = useRef(isEditing);
-  useEffect(() => {
-    if (wasEditing.current && !isEditing && !isPicking) {
-      claimLostFocus(buttonRef.current);
+  isEditing: () => boolean,
+  isPicking: () => boolean
+): Readonly<ShallowRef<HTMLButtonElement | null>> {
+  const buttonRef = shallowRef<HTMLButtonElement | null>(null);
+  let wasEditing = isEditing();
+  afterRender(
+    () => [isEditing(), isPicking()] as const,
+    ([editing, picking]) => {
+      if (wasEditing && !editing && !picking) {
+        claimLostFocus(buttonRef.value);
+      }
+      wasEditing = editing;
     }
-    wasEditing.current = isEditing;
-  }, [isEditing, isPicking]);
+  );
   return buttonRef;
 }
 
-function MarkerNote({ text }: { text: string }) {
-  const container = use(PopupContainer);
-  return (
-    <Tooltip.Portal container={container}>
-      <Tooltip.Positioner
-        align="start"
-        collisionPadding={VIEWPORT_EDGE}
-        side="top"
-        sideOffset={NOTE_GAP}
-      >
-        <Tooltip.Popup aria-hidden="true" className="dt-tip dt-marker-note">
-          {text}
-        </Tooltip.Popup>
-      </Tooltip.Positioner>
-    </Tooltip.Portal>
-  );
-}
-
-function Marker({
-  anchor,
-  isEditing,
-  isOut,
-  isPicking,
-  number,
-  onHover,
-  onOpen,
-  text,
-}: {
+interface MarkerProps {
   anchor: MarkerAnchor;
   isEditing: boolean;
   isOut: boolean;
@@ -206,41 +189,120 @@ function Marker({
   onHover: (isHovered: boolean) => void;
   onOpen: () => void;
   text: string;
-}) {
-  const buttonRef = useFocusAfterEditing(isEditing, isPicking);
-  const [place, hover] = useHeldWhileHovered(anchor, onHover);
+}
 
+interface MarkerInteraction {
+  onFocusin: () => void;
+  onFocusout: () => void;
+  onPointerout: (event: PointerEvent) => void;
+  onPointerover: () => void;
+}
+
+interface MarkerState {
+  buttonRef: Readonly<ShallowRef<HTMLButtonElement | null>>;
+  hover: MarkerInteraction;
+  place: ComputedRef<MarkerAnchor>;
+}
+
+function useMarkerState(props: MarkerProps): MarkerState {
+  const buttonRef = useFocusAfterEditing(
+    () => props.isEditing,
+    () => props.isPicking
+  );
+  const [place, hover] = useHeldWhileHovered(
+    () => props.anchor,
+    (isHovered) => {
+      props.onHover(isHovered);
+    }
+  );
+  return { buttonRef, hover, place };
+}
+
+function markerButton(
+  triggerProps: TooltipTriggerProps,
+  props: MarkerProps,
+  state: MarkerState
+): VNodeChild {
+  const { isEditing, number, onOpen, text } = props;
+  const { buttonRef, hover } = state;
+  return (
+    <button
+      {...triggerProps}
+      {...hover}
+      aria-expanded={isEditing}
+      aria-label={`Note ${number}: ${text}`}
+      class="dt-marker-pin"
+      onClick={onOpen}
+      onFocusin={() => {
+        triggerProps.onFocusin();
+        hover.onFocusin();
+      }}
+      onFocusout={() => {
+        triggerProps.onFocusout();
+        hover.onFocusout();
+      }}
+      ref={buttonRef}
+      type="button"
+    >
+      <span>{number}</span>
+    </button>
+  );
+}
+
+function renderMarker(props: MarkerProps, state: MarkerState): VNodeChild {
+  const { anchor, isEditing, isOut, number, text } = props;
+  const { place } = state;
+  const style = markerStyle({
+    ...anchor,
+    x: place.value.x,
+    y: place.value.y,
+  });
   return (
     <span
-      className="dt-marker"
+      class="dt-marker"
       data-out={isOut}
       data-wide={number >= WIDE_FROM}
       inert={isOut}
-      ref={presence}
-      style={markerStyle({ ...anchor, x: place.x, y: place.y })}
+      {...attached(presence)}
+      style={style}
     >
-      <Tooltip.Root disableHoverablePopup disabled={isEditing}>
-        <Tooltip.Trigger
-          aria-expanded={isEditing}
-          aria-label={`Note ${number}: ${text}`}
-          className="dt-marker-pin"
-          delay={0}
-          onClick={onOpen}
-          {...hover}
-          ref={buttonRef}
-          type="button"
-        >
-          <span>{number}</span>
-        </Tooltip.Trigger>
-        <MarkerNote text={text} />
-      </Tooltip.Root>
+      <Tooltip
+        align="start"
+        collisionPadding={VIEWPORT_EDGE}
+        delay={0}
+        isDisabled={isEditing}
+        isPopupHoverable={false}
+        popupClass="dt-tip dt-marker-note"
+        side="top"
+        sideOffset={NOTE_GAP}
+        tip={() => text}
+        trigger={(triggerProps) => markerButton(triggerProps, props, state)}
+      />
     </span>
   );
 }
 
+const Marker = view<MarkerProps>(
+  "Marker",
+  {
+    anchor: null,
+    isEditing: null,
+    isOut: null,
+    isPicking: null,
+    number: null,
+    onHover: null,
+    onOpen: null,
+    text: null,
+  },
+  (props) => {
+    const state = useMarkerState(props);
+    return () => renderMarker(props, state);
+  }
+);
+
 interface NoteMarkersProps<Id extends number | string> {
   isPicking: boolean;
-  layerRef: RefObject<HTMLElement | null>;
+  layerRef: Readonly<Ref<HTMLElement | null>>;
   list: readonly MarkedNote<Id>[];
   /** The element whose note is open, or null. */
   noted: Element | null;
@@ -249,53 +311,59 @@ interface NoteMarkersProps<Id extends number | string> {
   openId: Id | null;
 }
 
-export function NoteMarkers<Id extends number | string>({
-  isPicking,
-  layerRef,
-  list,
-  noted,
-  onOpen,
-  openId,
-}: NoteMarkersProps<Id>) {
-  const anchors = useMarkerAnchors(layerRef, list);
-  const isScrolling = useIsScrolling();
-  const [hovered, setHovered] = useState<MarkedNote<Id> | null>(null);
-  const shownHover =
-    hovered && list.includes(hovered) && hovered.element !== noted
-      ? hovered.element
-      : null;
+export const NoteMarkers = defineComponent(
+  <Id extends number | string>(props: NoteMarkersProps<Id>) => {
+    const anchors = useMarkerAnchors(props.layerRef, () => props.list);
+    const isScrolling = useIsScrolling();
+    const hovered = shallowRef<MarkedNote<Id> | null>(null);
 
-  return (
-    <>
-      <ElementOutline
-        kind="hover"
-        layerRef={layerRef}
-        node={shownHover}
-        tone="note"
-      />
-      {anchors.map((anchor) => {
-        const index = list.findIndex(({ id }) => id === anchor.id);
-        const note = list[index];
-        return (
-          note && (
-            <Marker
-              anchor={anchor}
-              isEditing={note.id === openId}
-              isOut={isScrolling(note.element)}
-              isPicking={isPicking}
-              key={note.id}
-              number={index + 1}
-              onHover={(isHovered) => {
-                setHovered(isHovered ? note : null);
-              }}
-              onOpen={() => {
-                onOpen(note);
-              }}
-              text={note.text}
-            />
-          )
-        );
-      })}
-    </>
-  );
-}
+    return () => {
+      const { isPicking, list, noted, onOpen, openId } = props;
+      const hoveredNote = hovered.value;
+      const shownHover =
+        hoveredNote &&
+        list.includes(hoveredNote) &&
+        hoveredNote.element !== noted
+          ? hoveredNote.element
+          : null;
+      const scrolling = isScrolling.value;
+      return (
+        <>
+          <ElementOutline
+            kind="hover"
+            layerRef={props.layerRef}
+            node={shownHover}
+            tone="note"
+          />
+          {anchors.value.map((anchor) => {
+            const index = list.findIndex(({ id }) => id === anchor.id);
+            const note = list[index];
+            return (
+              note && (
+                <Marker
+                  anchor={anchor}
+                  isEditing={note.id === openId}
+                  isOut={scrolling(note.element)}
+                  isPicking={isPicking}
+                  key={note.id}
+                  number={index + 1}
+                  onHover={(isHovered) => {
+                    hovered.value = isHovered ? note : null;
+                  }}
+                  onOpen={() => {
+                    onOpen(note);
+                  }}
+                  text={note.text}
+                />
+              )
+            );
+          })}
+        </>
+      );
+    };
+  },
+  {
+    name: "NoteMarkers",
+    props: ["isPicking", "layerRef", "list", "noted", "onOpen", "openId"],
+  }
+);

@@ -1,9 +1,10 @@
-import { useRef } from "react";
+import { shallowRef } from "vue";
 
 import { CornerDots } from "../corners/corner-dots";
 import type { CornerFinding } from "../corners/measure/measure-corners";
-import type { OverrideInstance } from "../fiber/scan-overrides";
+import type { OverrideInstance } from "../overrides/scan-overrides";
 import type { Selection } from "../selection";
+import { view } from "../view/view";
 import { ElementOutline, type OutlineTone } from "./element-outline";
 import { OverrideDots } from "./override-dots";
 import { useDotAnchors } from "./use-dot-anchors";
@@ -60,54 +61,64 @@ interface PageLayerProps {
   siteNumbers: Map<string, number>;
 }
 
-export function PageLayer({
-  areDotsShown,
-  corners,
-  hovered,
-  inspected,
-  instances,
-  onHover,
-  onInspect,
-  onSelect,
-  selection,
-  shown,
-  siteNumbers,
-}: PageLayerProps) {
-  const layerRef = useRef<HTMLDivElement>(null);
-  const anchors = useDotAnchors({
-    instances,
-    isActive: areDotsShown,
-    layerRef,
-  });
-  const { hover, selected } = outlinesOf(hovered, selection, inspected);
-  const selectedId = selection?.kind === "live" ? selection.instance.id : null;
+export const PageLayer = view<PageLayerProps>(
+  "PageLayer",
+  {
+    areDotsShown: null,
+    corners: null,
+    hovered: null,
+    inspected: null,
+    instances: null,
+    onHover: null,
+    onInspect: null,
+    onSelect: null,
+    selection: null,
+    shown: null,
+    siteNumbers: null,
+  },
+  (props) => {
+    const layerRef = shallowRef<HTMLDivElement | null>(null);
+    const anchors = useDotAnchors(() => ({
+      instances: props.instances,
+      isActive: props.areDotsShown,
+      layerRef,
+    }));
 
-  return (
-    <div
-      className="dt-page"
-      data-dots={areDotsShown ? "on" : "off"}
-      data-selecting={selectedId !== null}
-      ref={layerRef}
-    >
-      <ElementOutline kind="hover" layerRef={layerRef} {...hover} />
-      <ElementOutline kind="selected" layerRef={layerRef} {...selected} />
-      <div inert={!areDotsShown}>
-        <OverrideDots
-          anchors={anchors}
-          hovered={hovered}
-          onHover={onHover}
-          onSelect={onSelect}
-          selectedId={selectedId}
-          shown={shown}
-          siteNumbers={siteNumbers}
-        />
-        <CornerDots
-          corners={corners}
-          inspected={inspected}
-          layerRef={layerRef}
-          onInspect={onInspect}
-        />
-      </div>
-    </div>
-  );
-}
+    return () => {
+      const { areDotsShown, corners, hovered, inspected, selection, shown } =
+        props;
+      const { hover, selected } = outlinesOf(hovered, selection, inspected);
+      const selectedId =
+        selection?.kind === "live" ? selection.instance.id : null;
+
+      return (
+        <div
+          class="dt-page"
+          data-dots={areDotsShown ? "on" : "off"}
+          data-selecting={selectedId !== null}
+          ref={layerRef}
+        >
+          <ElementOutline kind="hover" layerRef={layerRef} {...hover} />
+          <ElementOutline kind="selected" layerRef={layerRef} {...selected} />
+          <div inert={!areDotsShown}>
+            <OverrideDots
+              anchors={anchors.value}
+              hovered={hovered}
+              onHover={props.onHover}
+              onSelect={props.onSelect}
+              selectedId={selectedId}
+              shown={shown}
+              siteNumbers={props.siteNumbers}
+            />
+            <CornerDots
+              corners={corners}
+              inspected={inspected}
+              layerRef={layerRef}
+              onInspect={props.onInspect}
+            />
+          </div>
+        </div>
+      );
+    };
+  }
+);

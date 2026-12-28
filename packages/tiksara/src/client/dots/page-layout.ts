@@ -1,4 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { computed, type ComputedRef } from "vue";
+
+import { useStore } from "../view/use-store";
 
 const HEARTBEAT_MS = 500;
 const SETTLE_MS = 150;
@@ -123,11 +125,9 @@ export function onSettledLayoutChange(onChange: () => void): () => void {
   };
 }
 
-export function useIsScrolling(): (node: Node | null) => boolean {
-  const scrolling = useSyncExternalStore(
-    onScrollingAreas,
-    scrollingAreas,
-    () => NO_AREAS
+export function useIsScrolling(): ComputedRef<(node: Node | null) => boolean> {
+  const scrolling = useStore(onScrollingAreas, scrollingAreas);
+  return computed(
+    () => (node: Node | null) => isInScrollingArea(node, scrolling.value)
   );
-  return (node) => isInScrollingArea(node, scrolling);
 }

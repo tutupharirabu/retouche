@@ -4,7 +4,7 @@ Work through these steps in order. Stop and tell me if a precondition fails inst
 
 ## 1. Check the stack
 
-- Vue 3 is required. Tiksara was tried on Vue 3.5: say so in your report when the app runs an older one. Vue 2 or another UI framework: stop and tell me.
+- Vue 3.5 or a later 3.x is required. An older Vue, or another UI framework: stop and tell me.
 - Supported setups: Vite with `@vitejs/plugin-vue`, or Nuxt on its default Vite builder. Anything else, Nuxt with the webpack or Rspack builder included: stop and tell me.
 - In a monorepo, work in the app that runs the dev server. If several apps could be meant, ask which.
 - Any styling approach that ends in classes or inline styles works: Tailwind, CSS Modules, `<style scoped>`, plain CSS or Sass. Note which ones this app uses.
@@ -20,7 +20,7 @@ Add Tiksara as a dev dependency with the project's own package manager:
 
 For example `bun add -d {{TIKSARA_PACKAGE}}`, `pnpm add -D {{TIKSARA_PACKAGE}}` or `npm install -D {{TIKSARA_PACKAGE}}`.
 
-The overlay draws itself with React in a root of its own. When the package manager does not install peer dependencies by itself, add `react@^19` and `react-dom@^19` as dev dependencies too. Do not add a React plugin to the app.
+The overlay draws itself with the app's own Vue, in an app of its own: there is no other framework to install.
 
 ## 3. Find the design system
 
@@ -99,7 +99,7 @@ An `allow` entry is `{ component?: "Text", classes?: ["text-muted-*"], propertie
   });
   ```
 
-Keep the imports dynamic and inside the development check: they bring React along, and that keeps it out of the production build.
+Keep the imports dynamic and inside the development check: that keeps the overlay out of the production build.
 
 ## 6. Check the dev setup
 

@@ -1,8 +1,7 @@
-import "../../testing/instrument";
-import { act, cleanup, fireEvent } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ENDPOINTS } from "../../../protocol";
+import { act, cleanup, fireEvent } from "../../testing/dom";
 import type { SessionLoad } from "./sync/session-sync";
 import {
   denyMicrophone,
@@ -58,7 +57,7 @@ describe("finishing a review", () => {
 
   it("settles the recording before feedback can be asked for", async () => {
     await record("the hero text is hard to read");
-    act(() => {
+    await act(() => {
       voice().actions.stop();
     });
 
@@ -400,7 +399,7 @@ describe("reloading while the dev server is down", () => {
     [
       "the window regains focus",
       () => {
-        fireEvent.focus(window);
+        void fireEvent.focus(window);
       },
     ],
     [

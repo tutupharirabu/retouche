@@ -1,12 +1,5 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
-import { Activity, useEffect, useState } from "react";
 import { afterEach, beforeEach, expect, vi } from "vitest";
+import { type ComputedRef, shallowRef } from "vue";
 
 import {
   type CatalogAgent,
@@ -17,53 +10,53 @@ import {
 } from "../../../../protocol";
 import { probeDevRoute } from "../../../route/dev-route";
 import type { DevRouteState } from "../../../route/use-dev-route";
+import { act, cleanup, fireEvent, render, screen } from "../../../testing/dom";
+import { afterRender } from "../../../view/after-render";
+import { view } from "../../../view/view";
 import { useVoice } from "../../use-voice";
 import type { Voice } from "../../voice";
 import { serveVoiceRoute, type VoiceServer } from "./server/voice-server";
 import { fakeVoiceBrowser, listening } from "./voice-browser";
 
-let shown: Voice | null = null;
-let showCode: ((mode: "hidden" | "visible") => void) | null = null;
-let showSessionView: ((isShown: boolean) => void) | null = null;
+let shown: ComputedRef<Voice> | null = null;
+const isSessionShown = shallowRef(true);
 
-function VoiceProbe({ first }: { first: DevRouteState }) {
-  const [route, setRoute] = useState(first);
-  const [isShown, setIsShown] = useState(true);
-  useEffect(() => {
-    showSessionView = setIsShown;
-  }, []);
-  const current = useVoice({
-    components: ["PlanCard"],
-    isOffered: true,
-    isShown,
-    refreshRoute: async () => {
-      setRoute(await probeDevRoute(true));
-    },
-    route,
-  });
-  useEffect(() => {
-    const probe = async () => {
-      setRoute(await probeDevRoute(true));
+const VoiceProbe = view<{ first: DevRouteState }>(
+  "VoiceProbe",
+  { first: null },
+  (props) => {
+    const route = shallowRef(props.first);
+    const refreshRoute = async () => {
+      route.value = await probeDevRoute(true);
     };
     const onFocus = () => {
-      void probe();
+      void refreshRoute();
     };
-    window.addEventListener("focus", onFocus);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-    };
-  }, []);
-  useEffect(() => {
-    shown = current;
-  });
-  return null;
-}
+    shown = useVoice(() => ({
+      components: ["PlanCard"],
+      isOffered: true,
+      isShown: isSessionShown.value,
+      refreshRoute,
+      route: route.value,
+    }));
+    afterRender(
+      () => [],
+      () => {
+        window.addEventListener("focus", onFocus);
+        return () => {
+          window.removeEventListener("focus", onFocus);
+        };
+      }
+    );
+    return () => null;
+  }
+);
 
 function PlanCard() {
   return (
-    <section className="plan card">
+    <section class="plan card">
       <h2>Pro plan</h2>
-      <button className="btn btn-primary" type="button">
+      <button class="btn btn-primary" type="button">
         Upgrade
       </button>
     </section>
@@ -104,40 +97,18 @@ export function readyRoute(
   };
 }
 
-function RefreshedProbe({ first }: { first: DevRouteState }) {
-  const [mode, setMode] = useState<"hidden" | "visible">("visible");
-  useEffect(() => {
-    showCode = setMode;
-  }, []);
-  return (
-    <Activity mode={mode}>
-      <VoiceProbe first={first} />
-    </Activity>
-  );
-}
-
 export function showVoicePage(route: DevRouteState = readyRoute()): void {
-  render(
+  render(() => (
     <>
       <PlanCard />
-      <RefreshedProbe first={route} />
+      <VoiceProbe first={route} />
     </>
-  );
-}
-
-export async function refreshCode(): Promise<void> {
-  act(() => {
-    showCode?.("hidden");
-  });
-  act(() => {
-    showCode?.("visible");
-  });
-  await wait(100);
+  ));
 }
 
 export async function showSession(isShown: boolean): Promise<void> {
-  act(() => {
-    showSessionView?.(isShown);
+  await act(() => {
+    isSessionShown.value = isShown;
   });
   await wait(20);
 }
@@ -146,7 +117,7 @@ export function voice(): Voice {
   if (!shown) {
     throw new Error("The voice probe has not rendered");
   }
-  return shown;
+  return shown.value;
 }
 
 export async function wait(ms: number): Promise<void> {
@@ -156,7 +127,7 @@ export async function wait(ms: number): Promise<void> {
 }
 
 export async function press(action: () => void): Promise<void> {
-  act(action);
+  await act(action);
   await wait(20);
 }
 
@@ -180,16 +151,16 @@ function pointAt(element: Element): void {
 
 export async function moveOver(element: Element): Promise<void> {
   pointAt(element);
-  fireEvent.pointerMove(element, { clientX: 40, clientY: 30 });
+  await fireEvent.pointerMove(element, { clientX: 40, clientY: 30 });
   await wait(20);
 }
 
 export async function scrollUnder(
   element: Element,
-  scrolled: Node = document
+  scrolled: Element | Document = document
 ): Promise<void> {
   pointAt(element);
-  fireEvent.scroll(scrolled);
+  await fireEvent.scroll(scrolled);
   await wait(20);
 }
 
@@ -200,7 +171,7 @@ export async function hover(element: Element): Promise<void> {
 
 export async function click(element: Element): Promise<void> {
   pointAt(element);
-  fireEvent.click(element, { clientX: 40, clientY: 30 });
+  await fireEvent.click(element, { clientX: 40, clientY: 30 });
   await wait(20);
 }
 
@@ -234,6 +205,7 @@ export function setUpVoicePage() {
   afterEach(() => {
     cleanup();
     shown = null;
+    isSessionShown.value = true;
     sessionStorage.clear();
     localStorage.clear();
     vi.unstubAllGlobals();

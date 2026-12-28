@@ -1,4 +1,3 @@
-import "../../testing/instrument";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -14,7 +13,6 @@ import { passages, speak, startListening } from "./testing/voice-listening";
 import {
   press,
   readyRoute,
-  refreshCode,
   setUpVoicePage,
   TRANSCRIBER,
   voice,
@@ -39,17 +37,6 @@ describe("a first sentence still being transcribed when recording breaks off", (
     expect(passages()).toStrictEqual(["the logo is blurry"]);
     expect(voice().problem).toBe("mic-missing");
     expect(isMicrophoneOpen()).toBeFalsy();
-  });
-
-  it("is kept when the overlay's code refreshes", async () => {
-    const release = route.server().holdTranscriptOf("the logo is blurry");
-    await startListening("transcriber", TRANSCRIBED);
-    await speak("the logo is blurry");
-    await refreshCode();
-    release();
-    await wait(100);
-
-    expect(passages()).toStrictEqual(["the logo is blurry"]);
   });
 
   it("goes back to the start when it held no words", async () => {

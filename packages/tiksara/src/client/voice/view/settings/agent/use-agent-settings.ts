@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ComputedRef, computed, shallowRef } from "vue";
 
 import { ENDPOINTS } from "../../../../../protocol";
 import {
@@ -7,6 +7,7 @@ import {
   agentSettingsSchema,
 } from "../../../../../voice/analysis-wire";
 import { callDevRoute, DevRouteError } from "../../../../route/dev-route";
+import { afterRender } from "../../../../view/after-render";
 
 interface AgentSettingsState {
   fields: AgentSetting[] | null;
@@ -54,31 +55,25 @@ function problemOf(settings: AgentSettings): string | null {
   return settings.kind === "failed" ? settings.error : null;
 }
 
-export function useAgentSettings(
+function loadedAnswers(
+  previous: Answers | null,
+  key: SettingsKey,
+  settings: AgentSettings
+): Answers {
+  return {
+    latest: { ...key, settings },
+    ready:
+      settings.kind === "ready"
+        ? { agent: key.agent, settings: settings.settings }
+        : (previous?.ready ?? null),
+  };
+}
+
+function stateOf(
+  answers: Answers | null,
   agent: string,
   model: string | undefined
 ): AgentSettingsState {
-  const [answers, setAnswers] = useState<Answers | null>(null);
-  useEffect(() => {
-    const aborter = new AbortController();
-    const load = async () => {
-      const settings = await fetchSettings({ agent, model }, aborter.signal);
-      if (aborter.signal.aborted) {
-        return;
-      }
-      setAnswers((previous) => ({
-        latest: { agent, model, settings },
-        ready:
-          settings.kind === "ready"
-            ? { agent, settings: settings.settings }
-            : (previous?.ready ?? null),
-      }));
-    };
-    void load();
-    return () => {
-      aborter.abort();
-    };
-  }, [agent, model]);
   const latest = answers?.latest;
   const ready = answers?.ready;
   const current =
@@ -88,4 +83,35 @@ export function useAgentSettings(
     isSettled: current?.kind === "ready",
     problem: current === null ? null : problemOf(current),
   };
+}
+
+export function useAgentSettings(
+  agent: () => string,
+  model: () => string | undefined
+): ComputedRef<AgentSettingsState> {
+  const answers = shallowRef<Answers | null>(null);
+  afterRender(
+    () => [agent(), model()],
+    ([agentValue, modelValue]) => {
+      const aborter = new AbortController();
+      const load = async () => {
+        const settings = await fetchSettings(
+          { agent: agentValue, model: modelValue },
+          aborter.signal
+        );
+        if (!aborter.signal.aborted) {
+          answers.value = loadedAnswers(
+            answers.value,
+            { agent: agentValue, model: modelValue },
+            settings
+          );
+        }
+      };
+      void load();
+      return () => {
+        aborter.abort();
+      };
+    }
+  );
+  return computed(() => stateOf(answers.value, agent(), model()));
 }

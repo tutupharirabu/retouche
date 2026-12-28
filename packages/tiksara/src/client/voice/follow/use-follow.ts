@@ -1,4 +1,4 @@
-import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
+import { computed, shallowRef, type ComputedRef, type ShallowRef } from "vue";
 
 import { ENDPOINTS } from "../../../protocol";
 import {
@@ -7,6 +7,7 @@ import {
   voiceFollowSchema,
 } from "../../../voice/follow-cards";
 import { callDevRoute } from "../../route/dev-route";
+import { afterRender } from "../../view/after-render";
 import type { FollowView } from "../voice";
 
 const POLL_EVERY_MS = 2000;
@@ -26,38 +27,51 @@ export const UNFOLLOWED: FollowView = {
   isFollowing: false,
 };
 
+interface PolledFollow {
+  answer: ShallowRef<FollowAnswer | null>;
+  setAnswer: (next: FollowAnswer | null) => void;
+}
+
 function usePolledFollow(
-  isOffered: boolean,
-  session: string
-): [FollowAnswer | null, Dispatch<SetStateAction<FollowAnswer | null>>] {
-  const [answer, setAnswer] = useState<FollowAnswer | null>(null);
-  useEffect(() => {
-    if (!isOffered) {
-      return;
-    }
-    const aborter = new AbortController();
-    const poll = async () => {
-      const follow = await callDevRoute({
-        endpoint: ENDPOINTS.voiceFollow,
-        schema: voiceFollowSchema,
-        search: new URLSearchParams(session === "" ? {} : { session }),
-        signal: aborter.signal,
-      }).catch(() => null);
-      if (follow === null || aborter.signal.aborted) {
+  isOffered: () => boolean,
+  session: () => string
+): PolledFollow {
+  const answer = shallowRef<FollowAnswer | null>(null);
+  const setAnswer = (next: FollowAnswer | null) => {
+    answer.value = next;
+  };
+  afterRender(
+    () => [isOffered(), session()],
+    ([offered, current]) => {
+      if (!offered) {
         return;
       }
-      setAnswer({ ...follow, session });
-    };
-    void poll();
-    const timer = window.setInterval(() => {
+      const aborter = new AbortController();
+      const poll = async () => {
+        const follow = await callDevRoute({
+          endpoint: ENDPOINTS.voiceFollow,
+          schema: voiceFollowSchema,
+          search: new URLSearchParams(
+            current === "" ? {} : { session: current }
+          ),
+          signal: aborter.signal,
+        }).catch(() => null);
+        if (follow === null || aborter.signal.aborted) {
+          return;
+        }
+        setAnswer({ ...follow, session: current });
+      };
       void poll();
-    }, POLL_EVERY_MS);
-    return () => {
-      aborter.abort();
-      window.clearInterval(timer);
-    };
-  }, [isOffered, session]);
-  return [answer, setAnswer];
+      const timer = window.setInterval(() => {
+        void poll();
+      }, POLL_EVERY_MS);
+      return () => {
+        aborter.abort();
+        window.clearInterval(timer);
+      };
+    }
+  );
+  return { answer, setAnswer };
 }
 
 // The mode the server kept, or null when it kept none.
@@ -73,32 +87,43 @@ async function saveFollowMode(mode: FollowMode): Promise<FollowMode | null> {
   }
 }
 
-export function useFollow({
-  isOffered,
-  session,
-}: {
-  isOffered: boolean;
-  session: string;
-}): Follow {
-  const [answer, setAnswer] = usePolledFollow(isOffered, session);
+export function useFollow(
+  options: () => {
+    isOffered: boolean;
+    session: string;
+  }
+): ComputedRef<Follow> {
+  const { answer, setAnswer } = usePolledFollow(
+    () => options().isOffered,
+    () => options().session
+  );
   // What a press asked for stands until the server answers it, over any poll read meanwhile.
-  const [askedFast, setAskedFast] = useState<boolean | null>(null);
+  const askedFast = shallowRef<boolean | null>(null);
   const setFast = (asked: boolean) => {
     const save = async () => {
-      setAskedFast(asked);
+      askedFast.value = asked;
       const saved = await saveFollowMode({ isFast: asked });
       if (saved !== null) {
-        setAnswer((current) => current && { ...current, ...saved });
+        const current = answer.value;
+        if (current !== null) {
+          setAnswer({ ...current, ...saved });
+        }
       }
-      setAskedFast((current) => (current === asked ? null : current));
+      if (askedFast.value === asked) {
+        askedFast.value = null;
+      }
     };
     void save();
   };
-  if (!isOffered || answer === null) {
-    return { followed: UNFOLLOWED, setFast };
-  }
-  const { isFollowing } = answer;
-  const isFast = askedFast ?? answer.isFast;
-  const cards = answer.session === session ? answer.cards : {};
-  return { followed: { cards, isFast, isFollowing }, setFast };
+  return computed<Follow>(() => {
+    const { isOffered, session } = options();
+    const current = answer.value;
+    if (!isOffered || current === null) {
+      return { followed: UNFOLLOWED, setFast };
+    }
+    const { isFollowing } = current;
+    const isFast = askedFast.value ?? current.isFast;
+    const cards = current.session === session ? current.cards : {};
+    return { followed: { cards, isFast, isFollowing }, setFast };
+  });
 }

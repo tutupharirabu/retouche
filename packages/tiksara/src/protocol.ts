@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { name, version } from "../package.json";
-import { stampSchema } from "./stamp/stamp";
 
 export const ROUTE_BASE = "/api/tiksara";
 
@@ -218,8 +217,6 @@ export type VoiceRect = z.infer<typeof voiceRectSchema>;
 
 const voiceSiteSchema = z.object({
   absolutePath: z.string().nullable(),
-  // Set on a site worked out from a stamp: the code as deployed, and whether the file still reads the same.
-  deployed: z.object({ code: z.string(), isCurrent: z.boolean() }).optional(),
   line: z.number().int().nullable(),
   path: z.string(),
 });
@@ -227,14 +224,10 @@ const voiceSiteSchema = z.object({
 export type VoiceSite = z.infer<typeof voiceSiteSchema>;
 
 const voiceElementFields = {
-  // Set with `stamps`: the nearest elements around this one that other files render.
-  around: z.array(voiceSiteSchema).optional(),
   callSite: voiceSiteSchema.nullable(),
   component: z.string().nullable(),
   componentSite: voiceSiteSchema.nullable(),
   role: z.string().nullable(),
-  // Recorded in production, where React keeps no source location.
-  stamps: z.array(stampSchema.nullable()).optional(),
   tag: z.string(),
 };
 
@@ -375,8 +368,6 @@ export const voiceSessionSchema = z.object({
   folder: z.string(),
   id: voiceIdSchema,
   language: z.string(),
-  // Recorded in production. An agent is handed only what is in "follow".
-  live: z.enum(["follow", "review"]).optional(),
   moments: z.array(voiceMomentSchema),
   origin: z.string(),
   passages: z.array(voicePassageSchema),
@@ -515,10 +506,3 @@ export type UnpairedBody = z.infer<typeof unpairedBodySchema>;
 export const pairTokenSchema = z.object({ token: z.string().min(1) });
 
 export type PairToken = z.infer<typeof pairTokenSchema>;
-
-export const SERVER_FRAME_ORIGIN = String.raw`(?:about|rsc)://React/[^/\s)]+/`;
-export const SERVER_FRAME_PREFIX = new RegExp(`^${SERVER_FRAME_ORIGIN}`);
-
-export function isServerFrame(fileName: string): boolean {
-  return SERVER_FRAME_PREFIX.test(fileName);
-}

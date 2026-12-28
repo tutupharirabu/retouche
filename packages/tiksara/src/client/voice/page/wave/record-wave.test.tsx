@@ -1,6 +1,6 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { cleanup, render, screen, within } from "../../../testing/dom";
 import { fakeVoice } from "../../testing/voice-fixture";
 import { DevComposer } from "../../view/composer/dev-composer";
 import { STOP_NAME } from "../../view/composer/voice-composer";
@@ -15,8 +15,8 @@ afterEach(() => {
 describe("where the recording wave is born", () => {
   it("starts at the button the developer pressed, not at the bar's recording dot", () => {
     const { voice } = fakeVoice({ phase: "recording" });
-    const { container } = render(
-      <div className="dt">
+    const { container } = render(() => (
+      <div class="dt">
         <VoiceToggle
           isPlaceShown={false}
           onOpen={vi.fn<() => void>()}
@@ -26,7 +26,7 @@ describe("where the recording wave is born", () => {
         <DevComposer voice={voice} />
         <canvas />
       </div>
-    );
+    ));
     const stop = within(
       screen.getByRole("group", { name: "Recorder" })
     ).getByRole("button", { name: STOP_NAME });
@@ -45,17 +45,12 @@ describe("where the recording wave is born", () => {
 
 describe("the page's corner the wave runs along", () => {
   it("follows the corner the overlay rounds the page with", () => {
-    const { container } = render(
-      <div className="dt">
-        <div
-          className="dt-stage"
-          ref={(stage) => {
-            stage?.style.setProperty("--r", "32px");
-          }}
-        />
+    const { container } = render(() => (
+      <div class="dt">
+        <div class="dt-stage" style={{ "--r": "32px" }} />
         <canvas />
       </div>
-    );
+    ));
     const canvas = container.querySelector("canvas");
 
     expect(canvas && cornerOf(canvas)).toBe(32);

@@ -1,12 +1,3 @@
-import "../../testing/instrument";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
 import { http } from "msw";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +11,14 @@ import {
 import Layer from "../../layer";
 import type { DevRouteState } from "../../route/use-dev-route";
 import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "../../testing/dom";
+import {
   codeStep,
   config,
   giveElementsSize,
@@ -28,6 +27,7 @@ import {
   pointAt,
   serveDevRoute,
   Text,
+  writtenAt,
 } from "../../testing/layer-page";
 import { network } from "../../testing/network";
 import { ElementView } from "./element-view";
@@ -36,6 +36,7 @@ const COMPONENT_STEP = /component/i;
 const PAGE_PATH = /src\/pricing\.tsx/;
 const TEXT_PATH = /src\/ui\/text\.tsx/;
 const NO_COMPONENTS: readonly string[] = [];
+const THIS_FILE = "/repo/src/client/picker/element/element-view.test.tsx";
 const PAIR_PORT = 41_234;
 const READY: DevRouteState = {
   kind: "ready",
@@ -64,25 +65,29 @@ afterEach(() => {
 });
 
 function Hero() {
-  return <h1>Welcome</h1>;
+  return (
+    <h1 key="heading" {...writtenAt(68, THIS_FILE)}>
+      Welcome
+    </h1>
+  );
 }
 
 function Landing() {
   return (
     <>
-      <Hero />
-      <Text>Pricing</Text>
+      <Hero key="hero" {...writtenAt(75, THIS_FILE)} />
+      <Text {...writtenAt(76, THIS_FILE)}>Pricing</Text>
       <Layer config={config} />
     </>
   );
 }
 
-function inspect(panel: HTMLElement, element: Element): void {
+async function inspect(panel: HTMLElement, element: Element): Promise<void> {
   pointAt(element);
-  fireEvent.click(pickButton(panel));
+  await fireEvent.click(pickButton(panel));
   const layer = within(panel).getByRole("application", { name: /pick/i });
-  fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
-  fireEvent.click(layer, { clientX: 10, clientY: 10, shiftKey: true });
+  await fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
+  await fireEvent.click(layer, { clientX: 10, clientY: 10, shiftKey: true });
 }
 
 // The route answers a page that has yet to pair at once: only its real status can take long.
@@ -104,10 +109,10 @@ describe("the code of an element inspected in the panel", () => {
   it("shows where it is written while the dev server is still being checked", async () => {
     serveDevRoute({ textPath: "src/ui/text.tsx" });
     holdStatusCheck();
-    render(<Landing />);
+    render(() => <Landing />);
     const panel = await waitFor(overlay);
 
-    inspect(panel, screen.getByRole("heading", { name: "Welcome" }));
+    await inspect(panel, screen.getByRole("heading", { name: "Welcome" }));
 
     await expect(
       within(codeStep(panel, COMPONENT_STEP)).findByTitle(PAGE_PATH)
@@ -116,22 +121,22 @@ describe("the code of an element inspected in the panel", () => {
 
   it("never shows the previous element's code while the next one is located", async () => {
     serveDevRoute({ textPath: "src/ui/text.tsx" });
-    render(<Hero />);
-    render(<Text>Pricing</Text>);
+    render(() => <Hero />);
+    render(() => <Text>Pricing</Text>);
     const pricing = screen.getByText("Pricing");
-    const view = render(
+    const view = render(() => (
       <ElementView
         components={NO_COMPONENTS}
         element={screen.getByRole("heading", { name: "Welcome" })}
         route={READY}
       />
-    );
+    ));
     const steps = view.container;
     await within(codeStep(steps, COMPONENT_STEP)).findByTitle(PAGE_PATH);
 
-    view.rerender(
+    await view.rerender(() => (
       <ElementView components={NO_COMPONENTS} element={pricing} route={READY} />
-    );
+    ));
 
     expect(
       within(codeStep(steps, COMPONENT_STEP)).queryByTitle(PAGE_PATH)
@@ -166,7 +171,7 @@ describe("an element without text inspected for its corner", () => {
         return CORNER_PLACES.get(place ?? "") ?? new DOMRect();
       }
     );
-    render(
+    render(() => (
       <section data-place="card" style={roundedBy(14, "white")}>
         <div
           data-place="swatch"
@@ -174,15 +179,15 @@ describe("an element without text inspected for its corner", () => {
           style={roundedBy(10, "rgb(240, 240, 240)")}
         />
       </section>
-    );
+    ));
 
-    render(
+    render(() => (
       <ElementView
         components={NO_COMPONENTS}
         element={screen.getByTestId("swatch")}
         route={READY}
       />
-    );
+    ));
 
     expect(screen.getByRole("region", { name: /corner/i })).toBeTruthy();
     expect(screen.queryByText(/renders no text/)).toBeNull();

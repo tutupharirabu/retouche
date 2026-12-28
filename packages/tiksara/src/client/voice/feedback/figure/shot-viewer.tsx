@@ -1,8 +1,9 @@
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { type Ref, shallowRef } from "vue";
 
 import { morphFrom, morphTo } from "../../../motion/morph";
 import { CloseIcon } from "../../../shell/icons";
-import { dismissOnEscape } from "../../../shell/info-tip";
+import { afterRender } from "../../../view/after-render";
+import { view } from "../../../view/view";
 import {
   arrowTransform,
   type FigurePlan,
@@ -21,134 +22,152 @@ export interface ShotFigure {
 
 // Strokes in the shot's own units: the marks scale with the picture, as in the copied figure,
 // and their dashes measure the drawn path, which a non-scaling stroke breaks.
-function FigureMarks({ figure }: { figure: ShotFigure }) {
-  const { plan, shot } = figure;
-  const { arrow, path, stroke } = plan;
-  return (
-    <svg
-      aria-hidden="true"
-      preserveAspectRatio="none"
-      viewBox={`0 0 ${shot.width} ${shot.height}`}
-    >
-      <path
-        className="dt-voice-mark"
-        d={path}
-        pathLength={1}
-        strokeWidth={stroke * MARK_STROKES.outline}
-      />
-      {arrow && (
+const FigureMarks = view<{ figure: ShotFigure }>(
+  "FigureMarks",
+  { figure: null },
+  (props) => () => {
+    const { plan, shot } = props.figure;
+    const { arrow, path, stroke } = plan;
+    return (
+      <svg
+        aria-hidden="true"
+        preserveAspectRatio="none"
+        viewBox={`0 0 ${shot.width} ${shot.height}`}
+      >
         <path
-          className="dt-voice-arrow"
-          d={arrow.path}
+          class="dt-voice-mark"
+          d={path}
           pathLength={1}
-          strokeWidth={stroke * MARK_STROKES.arrow}
-          transform={arrowTransform(arrow)}
+          stroke-width={stroke * MARK_STROKES.outline}
         />
-      )}
-    </svg>
-  );
-}
+        {arrow && (
+          <path
+            class="dt-voice-arrow"
+            d={arrow.path}
+            pathLength={1}
+            stroke-width={stroke * MARK_STROKES.arrow}
+            transform={arrowTransform(arrow)}
+          />
+        )}
+      </svg>
+    );
+  }
+);
 
-export function ShotPicture({ figure }: { figure: ShotFigure }) {
-  return (
-    <span className="dt-voice-shot">
-      {figure.url === undefined ? (
-        <span className="dt-voice-shot-wait" />
+export const ShotPicture = view<{ figure: ShotFigure }>(
+  "ShotPicture",
+  { figure: null },
+  (props) => () => (
+    <span class="dt-voice-shot">
+      {props.figure.url === undefined ? (
+        <span class="dt-voice-shot-wait" />
       ) : (
-        <img alt="" draggable={false} src={figure.url} />
+        <img alt="" draggable={false} src={props.figure.url} />
       )}
-      <FigureMarks figure={figure} />
+      <FigureMarks figure={props.figure} />
     </span>
+  )
+);
+
+function useShotMorph(source: () => HTMLElement | null) {
+  const dialogRef = shallowRef<HTMLDialogElement | null>(null);
+  const frameRef = shallowRef<HTMLElement | null>(null);
+  const isClosing = shallowRef(false);
+  afterRender(
+    () => [],
+    () => {
+      const from = source();
+      dialogRef.value?.showModal();
+      if (frameRef.value && from) {
+        morphFrom(frameRef.value, from.getBoundingClientRect());
+      }
+    }
   );
-}
-
-function useShotMorph(source: RefObject<HTMLElement | null>) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const frameRef = useRef<HTMLSpanElement>(null);
-  const [isClosing, setIsClosing] = useState(false);
-
-  useLayoutEffect(() => {
-    const frame = frameRef.current;
-    dialogRef.current?.showModal();
-    if (frame && source.current) {
-      morphFrom(frame, source.current.getBoundingClientRect());
-    }
-  }, [source]);
-
   const morphBack = async () => {
-    const frame = frameRef.current;
-    if (frame && source.current) {
-      await morphTo(frame, source.current.getBoundingClientRect());
+    const to = source();
+    if (frameRef.value && to) {
+      await morphTo(frameRef.value, to.getBoundingClientRect());
     }
-    dialogRef.current?.close();
+    dialogRef.value?.close();
   };
   const close = () => {
-    setIsClosing(true);
+    isClosing.value = true;
     void morphBack();
   };
-  const bindDialog = (dialog: HTMLDialogElement | null) => {
-    dialogRef.current = dialog;
-    return dismissOnEscape(close)(dialog);
-  };
-  return { bindDialog, close, frameRef, isClosing };
+  return { close, dialogRef, frameRef, isClosing };
 }
 
 // The dialog's first button, so it takes the focus the dialog gives on open.
-function CloseShot({ onClose }: { onClose: () => void }) {
-  return (
+const CloseShot = view<{ onClose: () => void }>(
+  "CloseShot",
+  { onClose: null },
+  (props) => () => (
     <button
       aria-label={CLOSE_SHOT_NAME}
-      className="dt-shot-viewer-close"
-      onClick={onClose}
+      class="dt-shot-viewer-close"
+      onClick={props.onClose}
       type="button"
     >
       <CloseIcon />
     </button>
-  );
-}
+  )
+);
 
-export function ShotViewer({
-  figure,
-  onClosed,
-  source,
-}: {
+interface ShotViewerProps {
   figure: ShotFigure;
   onClosed: () => void;
-  source: RefObject<HTMLElement | null>;
-}) {
-  const { bindDialog, close, frameRef, isClosing } = useShotMorph(source);
-  const { height, width } = figure.shot;
-  return (
-    <dialog
-      aria-label={SHOT_NAME}
-      className="dt-shot-viewer"
-      data-closing={isClosing}
-      onCancel={(event) => {
+  source: Readonly<Ref<HTMLElement | null>>;
+}
+
+export const ShotViewer = view<ShotViewerProps>(
+  "ShotViewer",
+  { figure: null, onClosed: null, source: null },
+  (props) => {
+    const morph = useShotMorph(() => props.source.value);
+    const { close, dialogRef, frameRef, isClosing } = morph;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
         event.preventDefault();
         close();
-      }}
-      onClose={onClosed}
-      ref={bindDialog}
-    >
-      <span
-        className="dt-shot-viewer-frame"
-        ref={frameRef}
-        style={{
-          aspectRatio: `${width} / ${height}`,
-          width: `min(100%, calc((100dvh - 48px) * ${width / height}))`,
-        }}
-      >
-        <ShotPicture figure={figure} />
-        <CloseShot onClose={close} />
-      </span>
-      {/* A click anywhere around the picture closes it too; the button above is its named twin. */}
-      <button
-        aria-hidden="true"
-        className="dt-shot-viewer-hit"
-        onClick={close}
-        tabIndex={-1}
-        type="button"
-      />
-    </dialog>
-  );
-}
+      }
+    };
+    return () => {
+      const { height, width } = props.figure.shot;
+      return (
+        <dialog
+          aria-label={SHOT_NAME}
+          class="dt-shot-viewer"
+          data-closing={isClosing.value}
+          onCancel={(event) => {
+            event.preventDefault();
+            close();
+          }}
+          onClose={props.onClosed}
+          onKeydown={closeOnEscape}
+          ref={dialogRef}
+        >
+          <span
+            class="dt-shot-viewer-frame"
+            ref={frameRef}
+            style={{
+              aspectRatio: `${width} / ${height}`,
+              width: `min(100%, calc((100dvh - 48px) * ${width / height}))`,
+            }}
+          >
+            <ShotPicture figure={props.figure} />
+            <CloseShot onClose={close} />
+          </span>
+          {/* A click anywhere around the picture closes it too; the button above is its named twin. */}
+          <button
+            aria-hidden="true"
+            class="dt-shot-viewer-hit"
+            onClick={close}
+            tabindex={-1}
+            type="button"
+          />
+        </dialog>
+      );
+    };
+  }
+);

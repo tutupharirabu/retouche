@@ -1,6 +1,6 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { act, render, screen, within } from "../../../testing/dom";
 import type { RunActivity } from "../../session/sync/analysis-run";
 import {
   fakeVoice,
@@ -13,8 +13,6 @@ import {
   RUN_TOOLS_NAME,
   TOOL_STATE_NAMES,
 } from "./run-activity";
-
-afterEach(cleanup);
 
 const CLAUDE = { id: "claude", name: "Claude Code" };
 
@@ -37,22 +35,22 @@ function showRun(first: RunActivity) {
     session: voiceSession({ passages: [voicePassage("p1")] }),
   });
   fake.running(first);
-  render(<VoiceView editor={null} voice={fake.voice} />);
-  return (next: RunActivity) => {
-    act(() => {
+  render(() => <VoiceView editor={null} voice={fake.voice} />);
+  return async (next: RunActivity) => {
+    await act(() => {
       fake.running(next);
     });
   };
 }
 
 describe("a run that is writing feedback", () => {
-  it("names the agent, then the model once the agent reports it", () => {
+  it("names the agent, then the model once the agent reports it", async () => {
     const update = showRun(activity());
 
     expect(screen.getByText(CLAUDE.name)).toBeTruthy();
     expect(screen.queryByText("Claude Sonnet 5.5")).toBeNull();
 
-    update(activity({ model: "claude-sonnet-5-5" }));
+    await update(activity({ model: "claude-sonnet-5-5" }));
 
     expect(screen.getByText("Claude Sonnet 5.5")).toBeTruthy();
   });
@@ -92,13 +90,13 @@ describe("what the agent does during a run", () => {
     ).toBeTruthy();
   });
 
-  it("marks each tool with what it does, through its outcome", () => {
+  it("marks each tool with what it does, through its outcome", async () => {
     const update = showRun(
       activity({
         tools: [{ act: "search", id: "b", state: "running", title: "rg Obs" }],
       })
     );
-    update(
+    await update(
       activity({
         tools: [{ act: "search", id: "b", state: "done", title: "rg Obs" }],
       })
@@ -113,30 +111,30 @@ describe("what the agent does during a run", () => {
 });
 
 describe("what the agent thinks during a run", () => {
-  it("shows what the agent is thinking, as it thinks", () => {
+  it("shows what the agent is thinking, as it thinks", async () => {
     const update = showRun(activity({ thinking: "The logo " }));
-    update(activity({ thinking: "The logo looks soft at this size." }));
+    await update(activity({ thinking: "The logo looks soft at this size." }));
 
     expect(document.body.textContent).toContain(
       "The logo looks soft at this size."
     );
   });
 
-  it("adds new thinking words without redrawing the ones already shown", () => {
+  it("adds new thinking words without redrawing the ones already shown", async () => {
     const update = showRun(activity({ thinking: "The logo " }));
     const logo = screen.getByText("logo");
 
-    update(activity({ thinking: "The logo looks soft." }));
+    await update(activity({ thinking: "The logo looks soft." }));
 
     expect(screen.getByText("logo")).toBe(logo);
     expect(screen.getByText("soft.")).toBeTruthy();
   });
 
-  it("keeps shown thinking words in place once older thinking is let go", () => {
+  it("keeps shown thinking words in place once older thinking is let go", async () => {
     const update = showRun(activity({ thinking: "The logo looks soft." }));
     const soft = screen.getByText("soft.");
 
-    update(
+    await update(
       activity({ thinking: "logo looks soft. Check it.", thinkingFrom: 4 })
     );
 

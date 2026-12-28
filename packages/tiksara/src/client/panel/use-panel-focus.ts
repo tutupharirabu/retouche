@@ -1,6 +1,7 @@
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import type { Ref } from "vue";
 
 import { claimLostFocus, focusedElementAround } from "../shell/focused-element";
+import { afterRender } from "../view/after-render";
 
 export interface PanelView {
   instanceId: number | null;
@@ -9,6 +10,8 @@ export interface PanelView {
   placeId: string | null;
   propertyFilter: string | null;
 }
+
+type ShownView = Pick<PanelView, "instanceId" | "isOpen" | "placeId">;
 
 function focusFirst(panel: HTMLElement, selectors: string[]): void {
   for (const selector of selectors) {
@@ -36,47 +39,53 @@ function returnFocusToOpener(panel: HTMLElement): void {
 }
 
 export function usePanelFocus(
-  panelRef: RefObject<HTMLElement | null>,
-  view: PanelView
+  panelRef: Readonly<Ref<HTMLElement | null>>,
+  view: () => PanelView
 ): void {
-  const { instanceId, isOpen, placeId } = view;
-  const shown = useRef({
-    instanceId,
-    isOpen: isOpen && view.isRestored,
-    placeId,
-  });
+  const initial = view();
+  let shown: ShownView = {
+    instanceId: initial.instanceId,
+    isOpen: initial.isOpen && initial.isRestored,
+    placeId: initial.placeId,
+  };
 
-  useLayoutEffect(() => {
-    const panel = panelRef.current;
-    const previous = shown.current;
-    shown.current = { instanceId, isOpen, placeId };
-    if (!panel) {
-      return;
-    }
-    if (isOpen !== previous.isOpen) {
-      if (isOpen) {
-        focusFirst(panel, [".dt-body h2", "h2"]);
-      } else {
-        returnFocusToOpener(panel);
+  afterRender(
+    () => {
+      const { instanceId, isOpen, placeId } = view();
+      return [instanceId, isOpen, placeId];
+    },
+    ([instanceId, isOpen, placeId]) => {
+      const panel = panelRef.value;
+      const previous = shown;
+      shown = { instanceId, isOpen, placeId };
+      if (!panel) {
+        return;
       }
-      return;
-    }
-    if (!isOpen) {
-      return;
-    }
-    if (placeId === previous.placeId) {
-      if (instanceId !== previous.instanceId) {
-        claimLostFocus(panel.querySelector<HTMLElement>(".dt-body h2"));
+      if (isOpen !== previous.isOpen) {
+        if (isOpen) {
+          focusFirst(panel, [".dt-body h2", "h2"]);
+        } else {
+          returnFocusToOpener(panel);
+        }
+        return;
       }
-      return;
+      if (!isOpen) {
+        return;
+      }
+      if (placeId === previous.placeId) {
+        if (instanceId !== previous.instanceId) {
+          claimLostFocus(panel.querySelector<HTMLElement>(".dt-body h2"));
+        }
+        return;
+      }
+      if (placeId === null && !holdsFocus(panel)) {
+        return;
+      }
+      const landing =
+        placeId === null
+          ? [`[data-instance-id="${previous.instanceId}"]`, ".dt-title"]
+          : [".dt-body h2", ".dt-title"];
+      focusFirst(panel, landing);
     }
-    if (placeId === null && !holdsFocus(panel)) {
-      return;
-    }
-    const landing =
-      placeId === null
-        ? [`[data-instance-id="${previous.instanceId}"]`, ".dt-title"]
-        : [".dt-body h2", ".dt-title"];
-    focusFirst(panel, landing);
-  }, [instanceId, isOpen, panelRef, placeId]);
+  );
 }

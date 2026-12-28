@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { h, type VNodeChild } from "vue";
 
 import { PageLayer } from "./dots/page-layer";
-import { callSiteKey } from "./fiber/call-sites";
+import { callSiteKey } from "./overrides/call-sites";
 import { Panel, type PanelHandles } from "./panel/panel";
 import { PanelBody } from "./panel/panel-body";
 import {
@@ -37,6 +37,7 @@ import { type ThemeChoice, useTheme } from "./theme/use-theme";
 import { useLayerConfig } from "./use-layer-config";
 import { layerKeys } from "./use-layer-keys";
 import { type LayerState, useLayerState } from "./use-layer-state";
+import { view } from "./view/view";
 import { FEEDBACK_RUN_STYLES } from "./voice/feedback-run-styles";
 import { VoicePageLayer } from "./voice/page/voice-page-layer";
 import { RECORDER_STYLES } from "./voice/recorder-styles";
@@ -70,11 +71,11 @@ function stepperOf(state: LayerState): Stepper | null {
   return { index, onStep: state.stepBy, total: shownSites.length };
 }
 
-function LayerTools({ state, voice }: { state: LayerState; voice: Voice }) {
+function layerTools(state: LayerState, voice: Voice): VNodeChild {
   const { layerConfig, navigation, picker } = state;
   return (
     <>
-      {layerConfig.config && (
+      {layerConfig.config === null ? null : (
         <>
           <DotsToggle
             areShown={state.areDotsShown}
@@ -83,27 +84,23 @@ function LayerTools({ state, voice }: { state: LayerState; voice: Voice }) {
           <PickToggle isPicking={picker.isPicking} onToggle={picker.toggle} />
         </>
       )}
-      {voice.isOffered && (
+      {voice.isOffered ? (
         <VoiceToggle
           isPlaceShown={navigation.isVoice}
           onOpen={navigation.openVoice}
           place="bar"
           voice={voice}
         />
-      )}
+      ) : null}
     </>
   );
 }
 
-function LayerToolbar({
-  grip,
-  state,
-  voice,
-}: {
-  grip: GripProps;
-  state: LayerState;
-  voice: Voice;
-}) {
+function layerToolbar(
+  grip: GripProps,
+  state: LayerState,
+  voice: Voice
+): VNodeChild {
   const { navigation, selection } = state;
   const resume =
     selection?.kind === "live" ||
@@ -121,7 +118,7 @@ function LayerToolbar({
         hasConfigError: state.layerConfig.config === null,
       })}
     >
-      <LayerTools state={state} voice={voice} />
+      {layerTools(state, voice)}
     </Toolbar>
   );
 }
@@ -137,51 +134,56 @@ function overridesCrumb(state: LayerState, update: string | null): Crumb {
     isError,
     stepper: stepperOf(state),
     tab: "review",
-    title: isError ? "Config error" : "Overrides",
-    tools: isNested ? null : <ReleaseTag update={update} />,
+    title: () => (isError ? "Config error" : "Overrides"),
+    tools: isNested ? null : () => <ReleaseTag update={update} />,
   };
 }
 
-function LayerPanelHead({
-  route,
-  state,
-  voice,
-}: {
+interface LayerPanelHeadProps {
   route: DevRouteState;
   state: LayerState;
   voice: Voice;
-}) {
-  const { layerConfig, navigation } = state;
-  const update = useNewerRelease(route.kind === "ready");
-  return (
-    <PanelHead
-      crumb={
-        navigation.voiceSpot === null
-          ? overridesCrumb(state, update)
-          : voiceCrumb({
-              onBack: navigation.back,
-              onSpot: navigation.showVoiceSpot,
-              spot: navigation.voiceSpot,
-              tool: <NextRunTool voice={voice} />,
-              voice,
-            })
-      }
-      onClose={navigation.close}
-      start={
-        layerConfig.config && (
-          <PickToggle
-            isPicking={state.picker.isPicking}
-            onToggle={state.picker.toggle}
-          />
-        )
-      }
-      tools={<ViewSwitch navigation={navigation} voice={voice} />}
-    />
-  );
 }
 
-function LayerLenses({ state }: { state: LayerState }) {
-  if (!state.layerConfig.config || state.navigation.isVoice) {
+const LayerPanelHead = view<LayerPanelHeadProps>(
+  "LayerPanelHead",
+  { route: null, state: null, voice: null },
+  (props) => {
+    const update = useNewerRelease(() => props.route.kind === "ready");
+    return () => {
+      const { state, voice } = props;
+      const { navigation } = state;
+      return (
+        <PanelHead
+          crumb={
+            navigation.voiceSpot === null
+              ? overridesCrumb(state, update.value)
+              : voiceCrumb({
+                  onBack: navigation.back,
+                  onSpot: navigation.showVoiceSpot,
+                  spot: navigation.voiceSpot,
+                  tool: () => <NextRunTool voice={voice} />,
+                  voice,
+                })
+          }
+          onClose={navigation.close}
+          start={() =>
+            state.layerConfig.config === null ? null : (
+              <PickToggle
+                isPicking={state.picker.isPicking}
+                onToggle={state.picker.toggle}
+              />
+            )
+          }
+          tools={() => <ViewSwitch navigation={navigation} voice={voice} />}
+        />
+      );
+    };
+  }
+);
+
+function layerLenses(state: LayerState): VNodeChild {
+  if (state.layerConfig.config === null || state.navigation.isVoice) {
     return null;
   }
   const { navigation } = state;
@@ -204,19 +206,15 @@ function LayerLenses({ state }: { state: LayerState }) {
   );
 }
 
-function LayerFoot({
-  dock,
-  state,
-  theme,
-}: {
-  dock: Dock;
-  state: LayerState;
-  theme: ThemeChoice;
-}) {
+function layerFoot(
+  dock: Dock,
+  state: LayerState,
+  theme: ThemeChoice
+): VNodeChild {
   return (
     <PanelFoot
       areDotsShown={state.areDotsShown}
-      hasConfig={Boolean(state.layerConfig.config)}
+      hasConfig={state.layerConfig.config !== null}
       isPinned={dock.isPinned}
       onToggleDots={state.toggleDots}
       onTogglePin={dock.togglePin}
@@ -225,20 +223,11 @@ function LayerFoot({
   );
 }
 
-interface LayerPanelProps {
-  foot: ReactNode;
-  handles: PanelHandles;
-  head: ReactNode;
-  route: DevRouteState;
-  state: LayerState;
-  voice: Voice;
-}
-
-function LayerBody({
-  route,
-  state,
-  voice,
-}: Omit<LayerPanelProps, "foot" | "handles" | "head">) {
+function layerBody(
+  route: DevRouteState,
+  state: LayerState,
+  voice: Voice
+): VNodeChild {
   const { layerConfig, navigation, selectedSite, selection } = state;
   if (navigation.voiceSpot !== null) {
     return (
@@ -274,23 +263,34 @@ function LayerBody({
   );
 }
 
-function LayerPanel({
-  foot,
+interface LayerPanelProps {
+  dock: Dock;
+  handles: PanelHandles;
+  route: DevRouteState;
+  state: LayerState;
+  theme: ThemeChoice;
+  voice: Voice;
+}
+
+function layerPanel({
+  dock,
   handles,
-  head,
   route,
   state,
+  theme,
   voice,
-}: LayerPanelProps) {
+}: LayerPanelProps): VNodeChild {
   const { navigation, selectedSite, selection } = state;
   const hasPlace =
     selection !== null || navigation.element !== null || navigation.isVoice;
+  const foot = () =>
+    navigation.isVoice ? null : layerFoot(dock, state, theme);
   return (
     <Panel
-      chrome={<LayerLenses state={state} />}
+      chrome={() => layerLenses(state)}
       foot={foot}
       handles={handles}
-      head={head}
+      head={() => h(LayerPanelHead, { route, state, voice })}
       move={navigation.lastMove}
       view={{
         instanceId: selectedSite?.lead.id ?? navigation.picked?.id ?? null,
@@ -300,75 +300,33 @@ function LayerPanel({
         propertyFilter: navigation.propertyFilter,
       }}
     >
-      <LayerBody route={route} state={state} voice={voice} />
+      {layerBody(route, state, voice)}
     </Panel>
   );
 }
 
-function LayerSurface({
+interface LayerFrameProps {
+  dock: Dock;
+  keys: (root: HTMLElement) => () => void;
+  route: DevRouteState;
+  state: LayerState;
+  theme: ThemeChoice;
+  voice: Voice;
+}
+
+function layerFrame({
   dock,
+  keys,
   route,
   state,
   theme,
   voice,
-}: Omit<LayerPanelProps, "foot" | "handles" | "head"> & {
-  dock: Dock;
-  theme: ThemeChoice;
-}) {
-  const { navigation } = state;
-  return (
-    <DockedSurface
-      renderBar={(grip) => (
-        <LayerToolbar grip={grip} state={state} voice={voice} />
-      )}
-      dock={dock}
-      isOpen={navigation.isOpen}
-      onClose={navigation.close}
-      renderPanel={(handles) => (
-        <LayerPanel
-          foot={
-            navigation.isVoice ? null : (
-              <LayerFoot dock={dock} state={state} theme={theme} />
-            )
-          }
-          handles={handles}
-          head={<LayerPanelHead route={route} state={state} voice={voice} />}
-          route={route}
-          state={state}
-          voice={voice}
-        />
-      )}
-    />
-  );
-}
-
-export interface LayerProps {
-  config: unknown;
-  rememberDotVisibility?: boolean;
-  voice?: boolean;
-}
-
-export default function Layer(props: LayerProps) {
-  const isVoiceOffered = props.voice !== false;
-  const state = useLayerState(useLayerConfig(props), {
-    isVoiceOffered,
-    rememberDotVisibility: props.rememberDotVisibility,
-  });
-  const [route, refreshRoute] = useDevRoute(isVoiceOffered);
-  const voice = useVoice({
-    components: state.picker.components,
-    isOffered: isVoiceOffered,
-    isShown: state.navigation.isOpen && state.navigation.isVoice,
-    refreshRoute,
-    route,
-  });
+}: LayerFrameProps): VNodeChild {
   const { navigation, selection } = state;
-  const { isOpen } = navigation;
-  const dock = useDock(isOpen);
-  const theme = useTheme();
+  const isOpen = navigation.isOpen;
   return (
     <ShadowPortal styles={STYLES}>
-      <OverlayRoot keys={layerKeys(state)} theme={theme.theme}>
+      <OverlayRoot keys={keys} theme={theme.theme}>
         <PageLayer
           areDotsShown={state.areDotsShown}
           corners={isOpen ? state.shownCorners : state.corners}
@@ -383,15 +341,60 @@ export default function Layer(props: LayerProps) {
           siteNumbers={state.siteNumbers}
         />
         <VoicePageLayer voice={voice} />
-        <LayerSurface
+        <DockedSurface
+          renderBar={(grip) => layerToolbar(grip, state, voice)}
           dock={dock}
-          route={route}
-          state={state}
-          theme={theme}
-          voice={voice}
+          isOpen={isOpen}
+          onClose={navigation.close}
+          renderPanel={(handles) =>
+            layerPanel({ dock, handles, route, state, theme, voice })
+          }
         />
         <PickerOverlay dock={dock} isPanelOpen={isOpen} picker={state.picker} />
       </OverlayRoot>
     </ShadowPortal>
   );
 }
+
+export interface LayerProps {
+  config: unknown;
+  rememberDotVisibility?: boolean;
+  voice?: boolean;
+}
+
+const Layer = view<LayerProps>(
+  "Layer",
+  { config: null, rememberDotVisibility: null, voice: null },
+  (props) => {
+    const config = useLayerConfig(() => props);
+    const state = useLayerState(
+      () => config.value,
+      () => ({
+        isVoiceOffered: props.voice !== false,
+        rememberDotVisibility: props.rememberDotVisibility,
+      })
+    );
+    const [route, refreshRoute] = useDevRoute(() => props.voice !== false);
+    const voice = useVoice(() => ({
+      components: state.value.picker.components,
+      isOffered: props.voice !== false,
+      isShown: state.value.navigation.isOpen && state.value.navigation.isVoice,
+      refreshRoute,
+      route: route.value,
+    }));
+    const dock = useDock(() => state.value.navigation.isOpen);
+    const theme = useTheme();
+    const keys = layerKeys(() => state.value);
+    return () =>
+      layerFrame({
+        dock: dock.value,
+        keys,
+        route: route.value,
+        state: state.value,
+        theme: theme.value,
+        voice: voice.value,
+      });
+  }
+);
+
+export default Layer;

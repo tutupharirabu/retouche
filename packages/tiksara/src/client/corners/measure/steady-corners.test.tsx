@@ -1,7 +1,5 @@
-import "../../testing/instrument";
-import { cleanup, render } from "@testing-library/react";
-import type { CSSProperties } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CSSProperties } from "vue";
 
 import {
   Button,
@@ -10,6 +8,7 @@ import {
   cornerConfig,
   placeChip,
 } from "../../testing/corner-page";
+import { cleanup, render } from "../../testing/dom";
 import { measureCorners } from "./measure-corners";
 
 const CHIP_PLACE = { height: 32, left: 12, top: 12, width: 80 };
@@ -47,13 +46,13 @@ function animate(element: Element | null, properties: string[]) {
 
 function renderAnimatedChip(properties: string[]) {
   vi.stubGlobal("KeyframeEffect", StubKeyframeEffect);
-  const view = render(
+  const view = render(() => (
     <Card>
       <span data-testid="belt">
         <Button radius={10} />
       </span>
     </Card>
-  );
+  ));
   placeChip(view, CARD_PLACE, CHIP_PLACE);
   animate(view.queryByTestId("belt"), properties);
 }
@@ -78,13 +77,13 @@ describe("elements in motion", () => {
 });
 
 function renderWrappedChip(wrapper: CSSProperties) {
-  const view = render(
+  const view = render(() => (
     <Card>
       <div style={wrapper}>
         <Button radius={10} />
       </div>
     </Card>
-  );
+  ));
   placeChip(view, CARD_PLACE, CHIP_PLACE);
 }
 
@@ -122,11 +121,11 @@ function layOut(
 
 describe("a card squashed by a scale on one axis", () => {
   it("reads each axis of its curve at that axis's own scale", () => {
-    const view = render(
+    const view = render(() => (
       <Card>
         <Button radius={10} />
       </Card>
-    );
+    ));
     placeChip(
       view,
       { height: 100, left: 0, top: 0, width: 300 },

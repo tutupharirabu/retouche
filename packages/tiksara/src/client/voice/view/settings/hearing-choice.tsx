@@ -1,8 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { shallowRef, useId, type VNodeChild } from "vue";
 
 import type { ListedTranscriber } from "../../../../protocol";
+import { afterRender } from "../../../view/after-render";
+import { view } from "../../../view/view";
 import type { SpeechHearing, Voice } from "../../voice";
-import { ArmedButton, SelectField, type SelectOption } from "./choice";
+import { ArmedButton } from "./choice";
 import { BROWSER_NAME, LanguageSelect } from "./language-select";
 import {
   localModelsAbout,
@@ -11,6 +13,8 @@ import {
   ModelDownloads,
 } from "./local/local-model";
 import { MicrophoneChoice } from "./microphone/microphone-choice";
+import { SelectField } from "./select/select-field";
+import type { SelectOption } from "./select/select-options";
 import {
   CONFIRM_FORGET_NAME,
   FORGET_KEY_NAME,
@@ -26,29 +30,38 @@ const SPEECH_NAMES: Record<SpeechHearing, string> = {
   device: DEVICE_NAME,
 };
 
-function keyHint(transcriber: ListedTranscriber) {
-  return transcriber.source === "env" ? (
+function keyHint(
+  transcriber: ListedTranscriber
+): (() => VNodeChild) | undefined {
+  if (transcriber.source !== "env") {
+    return undefined;
+  }
+  const { keyEnv } = transcriber;
+  return () => (
     <>
-      Key from <code>{transcriber.keyEnv}</code>
+      Key from <code>{keyEnv}</code>
     </>
-  ) : undefined;
+  );
 }
 
 // Saving or forgetting a key takes away the control that had the focus.
 function useFocusOnKeyChange() {
-  const chosen = useRef<HTMLElement | null>(null);
-  const [changes, setChanges] = useState(0);
-  useEffect(() => {
-    if (changes > 0) {
-      chosen.current?.focus({ preventScroll: true });
+  const chosen = shallowRef<HTMLElement | null>(null);
+  const changes = shallowRef(0);
+  afterRender(
+    () => [changes.value],
+    ([count]) => {
+      if (count > 0) {
+        chosen.value?.focus({ preventScroll: true });
+      }
     }
-  }, [changes]);
+  );
   return {
-    chosenRef: (element: HTMLElement | null) => {
-      chosen.current = element;
+    chosenRef: (element: HTMLElement) => {
+      chosen.value = element;
     },
     onKeyChange: () => {
-      setChanges((count) => count + 1);
+      changes.value += 1;
     },
   };
 }
@@ -78,7 +91,10 @@ function transcriberOption(
     return localOption(transcriber, voice, onReason);
   }
   const hint = keyHint(transcriber);
-  const option = { label: transcriber.name, value: transcriber.id };
+  const option: SelectOption = {
+    label: transcriber.name,
+    value: transcriber.id,
+  };
   return hint === undefined ? option : { ...option, hint };
 }
 
@@ -123,78 +139,92 @@ function chosenTranscriber(voice: Voice): ListedTranscriber | undefined {
     : undefined;
 }
 
-// What only the chosen way to listen offers: the language it hears, or forgetting its key.
-function ChosenExtras({
-  onForgotten,
-  onReason,
-  voice,
-}: {
+interface ChosenExtrasProps {
   onForgotten: () => void;
   onReason: OnReason;
   voice: Voice;
-}) {
-  const { actions, hearings, preferences } = voice;
-  if (hearings.some((each) => each === preferences.hearing)) {
-    return (
-      <LanguageSelect
-        language={preferences.language}
-        onPick={(language) => {
-          actions.setPreferences({ language });
-        }}
-      />
-    );
-  }
-  const chosen = chosenTranscriber(voice);
-  if (chosen?.source !== "saved") {
-    return null;
-  }
-  return (
-    <ArmedButton
-      className="dt-voice-link dt-voice-add-key"
-      confirmName={CONFIRM_FORGET_NAME}
-      onConfirm={() => {
-        void (async () => {
-          const reason = await actions.forgetKey(chosen.id);
-          onReason(reason);
-          if (reason === null) {
-            onForgotten();
-          }
-        })();
-      }}
-    >
-      {FORGET_KEY_NAME}
-    </ArmedButton>
-  );
 }
 
-export function ListeningOptions({ voice }: { voice: Voice }) {
-  const reasonId = useId();
-  const [reason, setReason] = useState<string | null>(null);
-  const { chosenRef, onKeyChange } = useFocusOnKeyChange();
-  const options = optionsOf(voice, setReason);
-  return (
-    <div className="dt-voice-listening">
-      <MicrophoneChoice voice={voice} />
-      {options.length > 0 && (
-        <SelectField
-          about={localModelsAbout(voice)}
-          name={SPEECH_TO_TEXT_NAME}
-          onPick={(value) => {
-            pick(voice, value);
+// What only the chosen way to listen offers: the language it hears, or forgetting its key.
+const ChosenExtras = view<ChosenExtrasProps>(
+  "ChosenExtras",
+  { onForgotten: null, onReason: null, voice: null },
+  (props) => () => {
+    const { actions, hearings, preferences } = props.voice;
+    if (hearings.some((each) => each === preferences.hearing)) {
+      return (
+        <LanguageSelect
+          language={preferences.language}
+          onPick={(language) => {
+            actions.setPreferences({ language });
           }}
-          options={options}
-          triggerRef={chosenRef}
-          value={chosenValue(voice, options)}
         />
-      )}
-      <ChosenExtras
-        onForgotten={onKeyChange}
-        onReason={setReason}
-        voice={voice}
-      />
-      <ModelDownloads voice={voice} />
-      <TranscriberKey onSaved={onKeyChange} voice={voice} />
-      {reason !== null && <KeyReason id={reasonId} reason={reason} />}
-    </div>
-  );
-}
+      );
+    }
+    const chosen = chosenTranscriber(props.voice);
+    if (chosen?.source !== "saved") {
+      return null;
+    }
+    return (
+      <ArmedButton
+        class="dt-voice-link dt-voice-add-key"
+        confirmName={CONFIRM_FORGET_NAME}
+        onConfirm={() => {
+          void (async () => {
+            const reason = await actions.forgetKey(chosen.id);
+            props.onReason(reason);
+            if (reason === null) {
+              props.onForgotten();
+            }
+          })();
+        }}
+      >
+        {FORGET_KEY_NAME}
+      </ArmedButton>
+    );
+  }
+);
+
+export const ListeningOptions = view<{ voice: Voice }>(
+  "ListeningOptions",
+  { voice: null },
+  (props) => {
+    const reasonId = useId();
+    const reason = shallowRef<string | null>(null);
+    const { chosenRef, onKeyChange } = useFocusOnKeyChange();
+    const setReason = (next: string | null) => {
+      reason.value = next;
+    };
+    return () => {
+      const { voice } = props;
+      const options = optionsOf(voice, setReason);
+      return (
+        <div class="dt-voice-listening">
+          <MicrophoneChoice voice={voice} />
+          {options.length > 0 && (
+            <SelectField
+              about={localModelsAbout(voice)}
+              name={SPEECH_TO_TEXT_NAME}
+              onPick={(value) => {
+                pick(voice, value);
+              }}
+              options={options}
+              triggerRef={chosenRef}
+              value={chosenValue(voice, options)}
+            />
+          )}
+          <ChosenExtras
+            onForgotten={onKeyChange}
+            onReason={setReason}
+            voice={voice}
+          />
+          <ModelDownloads voice={voice} />
+          <TranscriberKey onSaved={onKeyChange} voice={voice} />
+          {reason.value !== null && (
+            <KeyReason id={reasonId} reason={reason.value} />
+          )}
+        </div>
+      );
+    };
+  }
+);

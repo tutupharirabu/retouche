@@ -1,4 +1,4 @@
-import type { OverrideInstance } from "../fiber/scan-overrides";
+import type { OverrideInstance } from "../overrides/scan-overrides";
 
 const REACH = "600px";
 const PUBLISH_GAP_MS = 100;

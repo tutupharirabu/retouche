@@ -1,16 +1,8 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { act, fireEvent, render, screen } from "../../../testing/dom";
 import { DEV_KEEPS } from "../spots/voice-view";
 import { VoiceStart } from "./voice-start";
-
-afterEach(cleanup);
 
 const KEPT = /where the session is kept/u;
 
@@ -20,19 +12,17 @@ interface StartScreen {
 
 function showStart(): StartScreen {
   let escapes = 0;
-  render(
+  render(() => (
     <div
-      ref={(panel) => {
-        panel?.addEventListener("keydown", (event) => {
-          if (event.key === "Escape") {
-            escapes += 1;
-          }
-        });
+      onKeydown={(event) => {
+        if (event.key === "Escape") {
+          escapes += 1;
+        }
       }}
     >
       <VoiceStart keeps={DEV_KEEPS} />
     </div>
-  );
+  ));
   return { escapesPassedOn: () => escapes };
 }
 
@@ -44,14 +34,14 @@ describe("where a session is kept", () => {
   it("tells where when its icon is hovered", async () => {
     showStart();
     expect(screen.queryByRole("tooltip")).toBeNull();
-    fireEvent.mouseEnter(keptIcon());
+    await fireEvent.mouseEnter(keptIcon());
     const tip = await screen.findByRole("tooltip");
     expect(tip.textContent).toMatch(/outside your project/iu);
   });
 
   it("tells where when its icon is focused", async () => {
     showStart();
-    act(() => {
+    await act(() => {
       keptIcon().focus();
     });
     await expect(screen.findByRole("tooltip")).resolves.toBeTruthy();
@@ -59,29 +49,29 @@ describe("where a session is kept", () => {
 
   it("tells where when its icon is pressed on a touch screen", async () => {
     showStart();
-    fireEvent.click(keptIcon());
+    await fireEvent.click(keptIcon());
     await expect(screen.findByRole("tooltip")).resolves.toBeTruthy();
   });
 
   it("hides the tip on Escape without closing what it sits in", async () => {
     const panel = showStart();
-    act(() => {
+    await act(() => {
       keptIcon().focus();
     });
     await screen.findByRole("tooltip");
-    fireEvent.keyDown(keptIcon(), { key: "Escape" });
+    await fireEvent.keyDown(keptIcon(), { key: "Escape" });
     expect(screen.queryByRole("tooltip")).toBeNull();
     expect(panel.escapesPassedOn()).toBe(0);
   });
 
   it("lets a second Escape close what it sits in", async () => {
     const panel = showStart();
-    act(() => {
+    await act(() => {
       keptIcon().focus();
     });
     await screen.findByRole("tooltip");
-    fireEvent.keyDown(keptIcon(), { key: "Escape" });
-    fireEvent.keyDown(keptIcon(), { key: "Escape" });
+    await fireEvent.keyDown(keptIcon(), { key: "Escape" });
+    await fireEvent.keyDown(keptIcon(), { key: "Escape" });
     expect(panel.escapesPassedOn()).toBe(1);
   });
 

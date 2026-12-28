@@ -1,30 +1,33 @@
-import {
-  createContext,
-  type ReactNode,
-  type RefCallback,
-  useState,
-} from "react";
+import { type InjectionKey, provide, type Ref, shallowRef } from "vue";
 
 import type { Theme } from "../../../theme";
+import { attached } from "../../view/attached";
+import { view } from "../../view/view";
 
-export const PopupContainer = createContext<HTMLElement | null | undefined>(
-  undefined
-);
+/** Where popups are drawn, above the rest of the overlay. */
+export const PopupContainer: InjectionKey<Readonly<Ref<HTMLElement | null>>> =
+  Symbol("PopupContainer");
 
-export function OverlayRoot({
-  children,
-  keys,
-  theme,
-}: {
-  children: ReactNode;
-  keys: RefCallback<HTMLElement>;
+interface OverlayRootProps {
+  keys: (root: HTMLElement) => () => void;
   theme: Theme;
-}) {
-  const [popups, setPopups] = useState<HTMLElement | null>(null);
-  return (
-    <div className="dt" data-theme={theme} ref={keys}>
-      <PopupContainer value={popups}>{children}</PopupContainer>
-      <div className="dt-popups" ref={setPopups} />
-    </div>
-  );
 }
+
+export const OverlayRoot = view<OverlayRootProps>(
+  "OverlayRoot",
+  { keys: null, theme: null },
+  (props, { slots }) => {
+    const popups = shallowRef<HTMLElement | null>(null);
+    provide(PopupContainer, popups);
+    return () => (
+      <div
+        class="dt"
+        data-theme={props.theme}
+        {...attached((root) => props.keys(root))}
+      >
+        {slots.default?.()}
+        <div class="dt-popups" ref={popups} />
+      </div>
+    );
+  }
+);

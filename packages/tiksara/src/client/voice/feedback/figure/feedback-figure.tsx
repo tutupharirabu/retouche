@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { nextTick, onMounted, type Ref, shallowRef, useId } from "vue";
 
 import { locationText } from "../../../../element-markdown";
 import {
@@ -10,6 +10,8 @@ import {
 import { EDITOR_NAME } from "../../../code/code-panel";
 import { siteEditorUrl } from "../../../code/editor-url";
 import { elementTag } from "../../../panel/element-names";
+import { afterRender } from "../../../view/after-render";
+import { view } from "../../../view/view";
 import { RETRY_NAME } from "../../view/problem/problem-reason";
 import { isLanding } from "../../view/run/card-landing";
 import type { Voice } from "../../voice";
@@ -34,280 +36,297 @@ type Develop = "deciding" | "developing" | DevelopEnd;
 
 function useDevelop(
   url: string | undefined,
-  viewRef: RefObject<HTMLSpanElement | null>
-) {
-  const [develop, setDevelop] = useState<Develop>(
+  picture: () => HTMLElement | null
+): Ref<Develop> {
+  const develop = shallowRef<Develop>(
     url === undefined ? "developing" : "deciding"
   );
-  // The card marks itself as landing from a draft after this figure mounts.
-  useEffect(() => {
-    if (develop === "deciding" && viewRef.current) {
-      setDevelop(isLanding(viewRef.current) ? "developing" : "plain");
+  onMounted(async () => {
+    // The card marks itself as landing from a draft after this figure mounts.
+    await nextTick();
+    const shown = picture();
+    if (develop.value === "deciding" && shown) {
+      develop.value = isLanding(shown) ? "developing" : "plain";
     }
-  }, [develop, viewRef]);
-  return { develop, onEnd: setDevelop };
+  });
+  return develop;
 }
 
-function DevelopCanvas({
-  focus,
-  onEnd,
-  url,
-}: {
+interface DevelopCanvasProps {
   focus: FigureFocus;
   onEnd: (end: DevelopEnd) => void;
   url: string;
-}) {
-  // Numbers, not the focus object, keep the ref stable so a re-render never restarts the develop.
-  const { x, y } = focus;
-  return (
-    <canvas
-      aria-hidden="true"
-      className="dt-voice-develop"
-      ref={(canvas) =>
-        canvas
-          ? developInto(canvas, { focus: { x, y }, url }, onEnd)
-          : undefined
+}
+
+const DevelopCanvas = view<DevelopCanvasProps>(
+  "DevelopCanvas",
+  { focus: null, onEnd: null, url: null },
+  (props) => {
+    const canvas = shallowRef<HTMLCanvasElement | null>(null);
+    // Numbers, not the focus object, so drawing again never restarts the develop.
+    afterRender(
+      () => [canvas.value, props.focus.x, props.focus.y, props.url] as const,
+      ([into, x, y, url]) => {
+        if (!into) {
+          return;
+        }
+        return developInto(into, { focus: { x, y }, url }, props.onEnd);
       }
-    />
-  );
-}
+    );
+    return () => (
+      <canvas aria-hidden="true" class="dt-voice-develop" ref={canvas} />
+    );
+  }
+);
 
-function ElementName({ element }: { element: VoiceElement }) {
-  const site = locationText(elementSite(element));
-  return (
-    <>
-      <strong>{elementTag(element.component, element.tag)}</strong>
-      {site !== null && <span>{site}</span>}
-    </>
-  );
-}
+const ElementName = view<{ element: VoiceElement }>(
+  "ElementName",
+  { element: null },
+  (props) => () => {
+    const { component, tag } = props.element;
+    const site = locationText(elementSite(props.element));
+    return (
+      <>
+        <strong>{elementTag(component, tag)}</strong>
+        {site !== null && <span>{site}</span>}
+      </>
+    );
+  }
+);
 
-// What the outline holds, shown while the pointer rests on the outline or focus is in the figure.
-function OutlineTag({
-  element,
-  id,
-  place,
-}: {
+interface OutlineTagProps {
   element: VoiceElement;
   id: string;
   place: OutlinePlace;
-}) {
-  // Above the outline, or inside the picture's top when the outline touches it.
-  const edge = `max(${TAG.inset}, ${place.edge})`;
-  const style = {
-    left: place.align === "start" ? edge : undefined,
-    maxWidth: `calc(100% - ${TAG.inset} - ${edge})`,
-    right: place.align === "end" ? edge : undefined,
-    top: `max(${TAG.inset}, calc(${place.box.top} - ${TAG.hang}))`,
-  };
-  return (
-    <span aria-hidden="true" className="dt-voice-tag" id={id} style={style}>
-      <ElementName element={element} />
-    </span>
-  );
 }
 
-// Without an editor the outline only names the element, and a click on it still zooms.
-function ZoomButton({
-  figure,
-  isHidden,
-  onOpen,
-  tagId,
-  target,
-  viewRef,
-}: {
+// What the outline holds, shown while the pointer rests on the outline or focus is in the figure.
+const OutlineTag = view<OutlineTagProps>(
+  "OutlineTag",
+  { element: null, id: null, place: null },
+  (props) => () => {
+    const { element, id, place } = props;
+    // Above the outline, or inside the picture's top when the outline touches it.
+    const edge = `max(${TAG.inset}, ${place.edge})`;
+    const style = {
+      left: place.align === "start" ? edge : undefined,
+      maxWidth: `calc(100% - ${TAG.inset} - ${edge})`,
+      right: place.align === "end" ? edge : undefined,
+      top: `max(${TAG.inset}, calc(${place.box.top} - ${TAG.hang}))`,
+    };
+    return (
+      <span aria-hidden="true" class="dt-voice-tag" id={id} style={style}>
+        <ElementName element={element} />
+      </span>
+    );
+  }
+);
+
+interface ZoomButtonProps {
   figure: ShotFigure;
   isHidden: boolean;
   onOpen: () => void;
+  picture: Ref<HTMLElement | null>;
   tagId: string | undefined;
   target: OutlinePlace["box"] | null;
-  viewRef: RefObject<HTMLSpanElement | null>;
-}) {
-  const { develop, onEnd } = useDevelop(figure.url, viewRef);
-  const { height, width } = figure.shot;
-  const focus = focusOf(figure.plan, figure.shot);
-  const style = {
-    "--focus-x": `${focus.x * 100}%`,
-    "--focus-y": `${focus.y * 100}%`,
-    aspectRatio: `${width} / ${height}`,
-  } satisfies Record<string, string>;
-  return (
-    <button
-      aria-describedby={tagId}
-      aria-haspopup="dialog"
-      aria-label={FULL_SCREEN_NAME}
-      className="dt-voice-zoom"
-      onClick={onOpen}
-      type="button"
-    >
-      <span
-        className="dt-voice-view"
-        data-develop={develop}
-        data-hidden={isHidden}
-        ref={viewRef}
-        style={style}
-      >
-        <ShotPicture figure={figure} />
-        {develop === "developing" && figure.url !== undefined && (
-          <DevelopCanvas focus={focus} onEnd={onEnd} url={figure.url} />
-        )}
-        {target && <span className="dt-voice-target" style={target} />}
-      </span>
-    </button>
-  );
 }
 
-// A link can't sit inside the zoom button, so it lies over the picture beside it.
-function OutlineLink({
-  box,
-  href,
-  tagId,
-}: {
-  box: OutlinePlace["box"];
-  href: string;
-  tagId: string;
-}) {
-  return (
-    <a
-      aria-describedby={tagId}
-      aria-label={EDITOR_NAME}
-      className="dt-voice-target"
-      href={href}
-      style={box}
-    />
-  );
-}
+// Without an editor the outline only names the element, and a click on it still zooms.
+const ZoomButton = view<ZoomButtonProps>(
+  "ZoomButton",
+  {
+    figure: null,
+    isHidden: null,
+    onOpen: null,
+    picture: null,
+    tagId: null,
+    target: null,
+  },
+  (props) => {
+    const develop = useDevelop(props.figure.url, () => props.picture.value);
+    const end = (ended: DevelopEnd) => {
+      develop.value = ended;
+    };
+    return () => {
+      const { figure, isHidden, onOpen, picture, tagId, target } = props;
+      const { height, width } = figure.shot;
+      const focus = focusOf(figure.plan, figure.shot);
+      const style = {
+        "--focus-x": `${focus.x * 100}%`,
+        "--focus-y": `${focus.y * 100}%`,
+        aspectRatio: `${width} / ${height}`,
+      };
+      return (
+        <button
+          aria-describedby={tagId}
+          aria-haspopup="dialog"
+          aria-label={FULL_SCREEN_NAME}
+          class="dt-voice-zoom"
+          onClick={onOpen}
+          type="button"
+        >
+          <span
+            class="dt-voice-view"
+            data-develop={develop.value}
+            data-hidden={isHidden}
+            ref={picture}
+            style={style}
+          >
+            <ShotPicture figure={figure} />
+            {develop.value === "developing" && figure.url !== undefined && (
+              <DevelopCanvas focus={focus} onEnd={end} url={figure.url} />
+            )}
+            {target && <span class="dt-voice-target" style={target} />}
+          </span>
+        </button>
+      );
+    };
+  }
+);
 
 interface PointedProps {
   editorHref: string | null;
   element: VoiceElement;
 }
 
-function OutlineOver({
-  editorHref,
-  element,
-  id,
-  place,
-}: PointedProps & { id: string; place: OutlinePlace }) {
-  return (
-    <>
-      {editorHref !== null && (
-        <OutlineLink box={place.box} href={editorHref} tagId={id} />
-      )}
-      <OutlineTag element={element} id={id} place={place} />
-    </>
-  );
-}
-
-function OpenableFigure({
-  editorHref,
-  element,
-  figure,
-}: PointedProps & { figure: ShotFigure }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const viewRef = useRef<HTMLSpanElement>(null);
-  const tagId = useId();
-  const { height, width } = figure.shot;
-  const place = outlinePlace(figure.plan, figure.shot);
-  return (
-    <>
-      <div
-        className="dt-voice-figure"
-        style={{ width: `min(100%, calc(${FIT_HEIGHT} * ${width / height}))` }}
-      >
-        <ZoomButton
-          figure={figure}
-          isHidden={isOpen}
-          onOpen={() => {
-            setIsOpen(true);
-          }}
-          tagId={place === null ? undefined : tagId}
-          target={place !== null && editorHref === null ? place.box : null}
-          viewRef={viewRef}
-        />
-        {place !== null && (
-          <OutlineOver
-            editorHref={editorHref}
-            element={element}
-            id={tagId}
-            place={place}
+const OutlineOver = view<PointedProps & OutlineTagProps>(
+  "OutlineOver",
+  { editorHref: null, element: null, id: null, place: null },
+  (props) => () => {
+    const { editorHref, element, id, place } = props;
+    return (
+      <>
+        {/* A link can't sit inside the zoom button, so it lies over the picture beside it. */}
+        {editorHref !== null && (
+          <a
+            aria-describedby={id}
+            aria-label={EDITOR_NAME}
+            class="dt-voice-target"
+            href={editorHref}
+            style={place.box}
           />
         )}
-      </div>
-      {place === null && (
-        <PointedLine editorHref={editorHref} element={element} />
-      )}
-      {isOpen && (
-        <ShotViewer
-          figure={figure}
-          onClosed={() => {
-            setIsOpen(false);
-          }}
-          source={viewRef}
-        />
-      )}
-    </>
-  );
-}
-
-// Without an outline to hover, the element is named in a line of its own.
-function PointedLine({ editorHref, element }: PointedProps) {
-  if (editorHref === null) {
-    return (
-      <p className="dt-voice-pointed">
-        <ElementName element={element} />
-      </p>
+        <OutlineTag element={element} id={id} place={place} />
+      </>
     );
   }
-  return (
-    <a className="dt-voice-pointed" href={editorHref} title={EDITOR_NAME}>
-      <ElementName element={element} />
-    </a>
-  );
-}
+);
 
-function LostShot({ onRetry }: { onRetry: () => void }) {
-  return (
-    <p className="dt-voice-hint dt-voice-shot-lost">
+// Without an outline to hover, the element is named in a line of its own.
+const PointedLine = view<PointedProps>(
+  "PointedLine",
+  { editorHref: null, element: null },
+  (props) => () => {
+    const { editorHref, element } = props;
+    return editorHref === null ? (
+      <p class="dt-voice-pointed">
+        <ElementName element={element} />
+      </p>
+    ) : (
+      <a class="dt-voice-pointed" href={editorHref} title={EDITOR_NAME}>
+        <ElementName element={element} />
+      </a>
+    );
+  }
+);
+
+const OpenableFigure = view<PointedProps & { figure: ShotFigure }>(
+  "OpenableFigure",
+  { editorHref: null, element: null, figure: null },
+  (props) => {
+    const isOpen = shallowRef(false);
+    const picture = shallowRef<HTMLElement | null>(null);
+    const tagId = useId();
+    const show = (opens: boolean) => () => {
+      isOpen.value = opens;
+    };
+    return () => {
+      const { editorHref, element, figure } = props;
+      const { height, width } = figure.shot;
+      const place = outlinePlace(figure.plan, figure.shot);
+      const pointed = { editorHref, element };
+      return (
+        <>
+          <div
+            class="dt-voice-figure"
+            style={{
+              width: `min(100%, calc(${FIT_HEIGHT} * ${width / height}))`,
+            }}
+          >
+            <ZoomButton
+              figure={figure}
+              isHidden={isOpen.value}
+              onOpen={show(true)}
+              picture={picture}
+              tagId={place === null ? undefined : tagId}
+              target={place !== null && editorHref === null ? place.box : null}
+            />
+            {place !== null && (
+              <OutlineOver {...pointed} id={tagId} place={place} />
+            )}
+          </div>
+          {place === null && <PointedLine {...pointed} />}
+          {isOpen.value && (
+            <ShotViewer
+              figure={figure}
+              onClosed={show(false)}
+              source={picture}
+            />
+          )}
+        </>
+      );
+    };
+  }
+);
+
+const LostShot = view<{ onRetry: () => void }>(
+  "LostShot",
+  { onRetry: null },
+  (props) => () => (
+    <p class="dt-voice-hint dt-voice-shot-lost">
       {SHOT_LOST_TEXT}
-      <button className="dt-voice-link" onClick={onRetry} type="button">
+      <button class="dt-voice-link" onClick={props.onRetry} type="button">
         {RETRY_NAME}
       </button>
     </p>
-  );
-}
+  )
+);
 
-export function FeedbackFigure({
-  editor,
-  moment,
-  seed,
-  voice,
-}: {
+interface FeedbackFigureProps {
   editor: EditorId | null;
   moment: VoiceMoment;
   seed: string;
   voice: Voice;
-}) {
-  const { isLost, retry, shot, url } = useShot(voice, moment.shotId);
-  const { element } = moment;
-  const editorHref = siteEditorUrl(editor, elementSite(element));
-  if (!shot || isLost) {
-    return (
-      <>
-        <PointedLine editorHref={editorHref} element={element} />
-        {isLost && <LostShot onRetry={retry} />}
-      </>
-    );
-  }
-  return (
-    <OpenableFigure
-      editorHref={editorHref}
-      element={element}
-      figure={{
-        plan: planFigure({ moment, seed, shot }),
-        shot,
-        url,
-      }}
-    />
-  );
 }
+
+export const FeedbackFigure = view<FeedbackFigureProps>(
+  "FeedbackFigure",
+  { editor: null, moment: null, seed: null, voice: null },
+  (props) => {
+    const shown = useShot(
+      () => props.voice,
+      () => props.moment.shotId
+    );
+    return () => {
+      const { editor, moment, seed } = props;
+      const { isLost, retry, shot, url } = shown.value;
+      const { element } = moment;
+      const editorHref = siteEditorUrl(editor, elementSite(element));
+      if (!shot || isLost) {
+        return (
+          <>
+            <PointedLine editorHref={editorHref} element={element} />
+            {isLost && <LostShot onRetry={retry} />}
+          </>
+        );
+      }
+      return (
+        <OpenableFigure
+          editorHref={editorHref}
+          element={element}
+          figure={{ plan: planFigure({ moment, seed, shot }), shot, url }}
+        />
+      );
+    };
+  }
+);

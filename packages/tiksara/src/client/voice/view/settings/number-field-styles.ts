@@ -3,7 +3,6 @@ import { HOVER_CAPABLE } from "../../../styles/tokens";
 export const NUMBER_FIELD_STYLES = `
 .dt-number-field-scrub { display: flex; min-width: 0; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
 .dt-number-field-scrub .dt-voice-choice-label { cursor: ew-resize; }
-.dt-number-field-cursor { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3)); pointer-events: none; }
 .dt-number-field-group {
   display: flex; flex: none; align-items: center; height: 32px; padding: 0 2px;
   border-radius: var(--rt-pill); background: var(--rt-bg-subtle); color: var(--rt-text);

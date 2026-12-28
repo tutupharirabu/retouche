@@ -1,4 +1,6 @@
-import "../testing/instrument";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { REVIEW_NAME } from "../panel/view-switch";
 import {
   act,
   cleanup,
@@ -6,10 +8,7 @@ import {
   render,
   screen,
   within,
-} from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import { REVIEW_NAME } from "../panel/view-switch";
+} from "../testing/dom";
 import { overlay, Page, pointAt } from "../testing/layer-page";
 import { serveVoiceRoute } from "./session/testing/server/voice-server";
 import {
@@ -45,21 +44,23 @@ async function wait(ms: number): Promise<void> {
 }
 
 async function recordFromTheBar(): Promise<HTMLElement> {
-  render(<Page hasVoice />);
+  render(() => <Page hasVoice />);
   await wait(50);
   const root = overlay();
-  fireEvent.click(within(root).getByRole("button", { name: SESSION_NAME }));
+  await fireEvent.click(
+    within(root).getByRole("button", { name: SESSION_NAME })
+  );
   await wait(50);
-  fireEvent.click(within(root).getByRole("button", { name: START_NAME }));
+  await fireEvent.click(within(root).getByRole("button", { name: START_NAME }));
   await wait(50);
   return root;
 }
 
 async function sayAbout(element: Element, text: string): Promise<void> {
   pointAt(element);
-  fireEvent.pointerMove(element, { clientX: 40, clientY: 30 });
+  await fireEvent.pointerMove(element, { clientX: 40, clientY: 30 });
   await wait(400);
-  act(() => {
+  await act(() => {
     listening().conclude(text);
   });
   await wait(4000);
@@ -78,7 +79,7 @@ describe("a voice review started from the toolbar", { timeout: 20_000 }, () => {
     const root = await recordFromTheBar();
 
     await sayAbout(screen.getByText("Plans"), "This label is far too bold");
-    fireEvent.click(stopButton(root));
+    await fireEvent.click(stopButton(root));
     await wait(50);
 
     const list = within(root).getByRole("list", { name: CONVERSATION_NAME });
@@ -93,13 +94,16 @@ describe("a voice review started from the toolbar", { timeout: 20_000 }, () => {
   it("goes back to the overrides from the review on Escape", async () => {
     const root = await recordFromTheBar();
     await sayAbout(screen.getByText("Pricing"), "Pricing needs more air");
-    fireEvent.click(stopButton(root));
+    await fireEvent.click(stopButton(root));
     await wait(50);
     expect(within(root).queryByRole("list", { name: LENSES_NAME })).toBeNull();
 
-    fireEvent.keyDown(within(root).getByRole("button", { name: REVIEW_NAME }), {
-      key: "Escape",
-    });
+    await fireEvent.keyDown(
+      within(root).getByRole("button", { name: REVIEW_NAME }),
+      {
+        key: "Escape",
+      }
+    );
     await wait(50);
 
     expect(within(root).getByRole("list", { name: LENSES_NAME })).toBeTruthy();
@@ -109,11 +113,11 @@ describe("a voice review started from the toolbar", { timeout: 20_000 }, () => {
 describe("Chrome's on-device recognition", () => {
   it("is not asked about until the developer opens Session", async () => {
     offerOnDevice({ "en-US": "available" });
-    render(<Page hasVoice />);
+    render(() => <Page hasVoice />);
     await wait(50);
     const beforeSession = askedOnDevice().length;
 
-    fireEvent.click(
+    await fireEvent.click(
       within(overlay()).getByRole("button", { name: SESSION_NAME })
     );
     await wait(50);

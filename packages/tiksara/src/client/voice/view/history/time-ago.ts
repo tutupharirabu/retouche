@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { computed, type ComputedRef, shallowRef } from "vue";
+
+import { afterRender } from "../../../view/after-render";
 
 const NOW_EVERY_MS = 30_000;
 const AGO = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
@@ -58,15 +60,18 @@ export function dayAndTime(at: number, now: number): string {
   return `${dayOf(date, new Date(now))}, ${CLOCK.format(date)}`;
 }
 
-export function useNow(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-    }, NOW_EVERY_MS);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, []);
-  return now;
+export function useNow(): ComputedRef<number> {
+  const now = shallowRef(Date.now());
+  afterRender(
+    () => [],
+    () => {
+      const timer = window.setInterval(() => {
+        now.value = Date.now();
+      }, NOW_EVERY_MS);
+      return () => {
+        window.clearInterval(timer);
+      };
+    }
+  );
+  return computed(() => now.value);
 }

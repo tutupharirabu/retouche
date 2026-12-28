@@ -1,18 +1,15 @@
-import "../testing/instrument";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { ENDPOINTS } from "../../protocol";
+import Layer from "../layer";
 import {
   act,
-  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
-} from "@testing-library/react";
-import type { ReactNode } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-
-import { ENDPOINTS } from "../../protocol";
-import Layer from "../layer";
+} from "../testing/dom";
 import {
   config,
   giveElementsSize,
@@ -20,7 +17,9 @@ import {
   pickButton,
   pointAt,
   serveDevRoute,
+  writtenAt,
 } from "../testing/layer-page";
+import { view } from "../view/view";
 
 const PICK_NAME = /pick/i;
 const AREA_PX = 100;
@@ -31,36 +30,43 @@ beforeAll(() => {
 });
 
 afterEach(() => {
-  cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
 });
 
-function Free() {
-  return <li>Free</li>;
-}
+const Free = view("Free", {}, () => () => (
+  <li class="plan" {...writtenAt(20)}>
+    Free
+  </li>
+));
 
-function Pro() {
-  return (
-    <li>
-      <strong>Pro</strong>
-    </li>
-  );
-}
+const Pro = view("Pro", {}, () => () => (
+  <li class="plan" {...writtenAt(24)}>
+    <strong class="pro" {...writtenAt(25)}>
+      Pro
+    </strong>
+  </li>
+));
 
-function Team() {
-  return <li>Team</li>;
-}
+const Team = view("Team", {}, () => () => (
+  <li class="plan" {...writtenAt(30)}>
+    Team
+  </li>
+));
 
-function Hidden() {
-  return <li style={{ visibility: "hidden" }}>Soon</li>;
-}
+const Hidden = view("Hidden", {}, () => () => (
+  <li style={{ visibility: "hidden" }} {...writtenAt(34)}>
+    Soon
+  </li>
+));
 
-function Boxless({ children }: { children: ReactNode }) {
-  return <div className="boxless">{children}</div>;
-}
+const Boxless = view("Boxless", {}, (_props, { slots }) => () => (
+  <div class="boxless" {...writtenAt(39)}>
+    {slots.default?.()}
+  </div>
+));
 
 interface PlansProps {
   hasHidden?: boolean;
@@ -68,34 +74,43 @@ interface PlansProps {
   isWrapped?: boolean;
 }
 
-function Plans({
-  hasHidden = false,
-  hasPro = true,
-  isWrapped = false,
-}: PlansProps) {
-  const plans = [
-    <Free key="free" />,
-    hasHidden && <Hidden key="hidden" />,
-    hasPro && <Pro key="pro" />,
-    <Team key="team" />,
-  ];
-  return (
-    <ul>
-      {isWrapped
-        ? plans.map((each, index) => <Boxless key={index}>{each}</Boxless>)
-        : plans}
-    </ul>
-  );
-}
+const Plans = view<PlansProps>(
+  "Plans",
+  { hasHidden: null, hasPro: null, isWrapped: null },
+  (props) => () => {
+    const hasHidden = props.hasHidden ?? false;
+    const hasPro = props.hasPro ?? true;
+    const isWrapped = props.isWrapped ?? false;
+    const plans = [
+      <Free key="free" {...writtenAt(52)} />,
+      hasHidden && <Hidden key="hidden" {...writtenAt(53)} />,
+      hasPro && <Pro key="pro" {...writtenAt(54)} />,
+      <Team key="team" {...writtenAt(55)} />,
+    ];
+    return (
+      <ul class="plans" {...writtenAt(47)}>
+        {isWrapped
+          ? plans.map((each, index) => (
+              <Boxless key={index} {...writtenAt(58)}>
+                {each}
+              </Boxless>
+            ))
+          : plans}
+      </ul>
+    );
+  }
+);
 
-function Pricing(props: PlansProps) {
-  return (
+const Pricing = view<PlansProps>(
+  "Pricing",
+  { hasHidden: null, hasPro: null, isWrapped: null },
+  (props) => () => (
     <>
-      <Plans {...props} />
+      <Plans {...props} {...writtenAt(65)} />
       <Layer config={config} />
     </>
-  );
-}
+  )
+);
 
 function hideBoxless(): void {
   for (const wrapper of document.querySelectorAll(".boxless")) {
@@ -108,15 +123,15 @@ function hideBoxless(): void {
 
 async function startPicking(props: PlansProps = {}): Promise<{
   layer: HTMLElement;
-  rerender: (props: PlansProps) => void;
+  rerender: (props: PlansProps) => Promise<void>;
 }> {
-  const page = render(<Pricing {...props} />);
+  const page = render(() => <Pricing {...props} />);
   const panel = await waitFor(overlay);
-  fireEvent.click(pickButton(panel));
+  await fireEvent.click(pickButton(panel));
   return {
     layer: within(panel).getByRole("application", { name: PICK_NAME }),
-    rerender: (next) => {
-      page.rerender(<Pricing {...next} />);
+    rerender: async (next) => {
+      await page.rerender(() => <Pricing {...next} />);
     },
   };
 }
@@ -125,13 +140,17 @@ function aimed(layer: HTMLElement): string {
   return layer.querySelector("[aria-live]")?.textContent ?? "";
 }
 
-function hover(layer: HTMLElement, element: Element): void {
+async function hover(layer: HTMLElement, element: Element): Promise<void> {
   pointAt(element);
-  fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
+  await fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
 }
 
-function press(layer: HTMLElement, key: string, shiftKey = false): string {
-  fireEvent.keyDown(layer, { key, shiftKey });
+async function press(
+  layer: HTMLElement,
+  key: string,
+  shiftKey = false
+): Promise<string> {
+  await fireEvent.keyDown(layer, { key, shiftKey });
   return aimed(layer);
 }
 
@@ -146,91 +165,91 @@ function plan(name: string): HTMLElement {
 describe("climbing and coming back down with the arrows", () => {
   it("goes back down the path it climbed, not to the first child", async () => {
     const { layer } = await startPicking();
-    hover(layer, screen.getByText("Pro"));
+    await hover(layer, screen.getByText("Pro"));
 
-    expect(press(layer, "ArrowUp")).toBe("Pro li");
-    expect(press(layer, "ArrowUp")).toBe("Plans ul");
-    expect(press(layer, "ArrowDown")).toBe("Pro li");
-    expect(press(layer, "ArrowDown")).toBe("Pro strong");
+    await expect(press(layer, "ArrowUp")).resolves.toBe("Pro li");
+    await expect(press(layer, "ArrowUp")).resolves.toBe("Plans ul");
+    await expect(press(layer, "ArrowDown")).resolves.toBe("Pro li");
+    await expect(press(layer, "ArrowDown")).resolves.toBe("Pro strong");
   });
 
   it("remembers the sibling it left a level from", async () => {
     const { layer } = await startPicking();
-    hover(layer, plan("Free"));
+    await hover(layer, plan("Free"));
 
-    press(layer, "ArrowRight");
-    press(layer, "ArrowRight");
-    press(layer, "ArrowUp");
+    await press(layer, "ArrowRight");
+    await press(layer, "ArrowRight");
+    await press(layer, "ArrowUp");
 
-    expect(press(layer, "ArrowDown")).toBe("Team li");
+    await expect(press(layer, "ArrowDown")).resolves.toBe("Team li");
   });
 
   it("goes to the first child of an element it has not been inside", async () => {
     const { layer } = await startPicking();
-    hover(layer, screen.getByRole("list"));
+    await hover(layer, screen.getByRole("list"));
 
-    expect(press(layer, "ArrowDown")).toBe("Free li");
+    await expect(press(layer, "ArrowDown")).resolves.toBe("Free li");
   });
 
   it("goes to the first child when the one it came from left the page", async () => {
     const { layer, rerender } = await startPicking();
-    hover(layer, plan("Pro"));
-    press(layer, "ArrowUp");
+    await hover(layer, plan("Pro"));
+    await press(layer, "ArrowUp");
 
-    rerender({ hasPro: false });
+    await rerender({ hasPro: false });
 
-    expect(press(layer, "ArrowDown")).toBe("Free li");
+    await expect(press(layer, "ArrowDown")).resolves.toBe("Free li");
   });
 });
 
 describe("stepping between siblings", () => {
   it("steps right and left, wrapping around at the ends", async () => {
     const { layer } = await startPicking();
-    hover(layer, plan("Free"));
+    await hover(layer, plan("Free"));
 
-    expect(press(layer, "ArrowRight")).toBe("Pro li");
-    expect(press(layer, "ArrowRight")).toBe("Team li");
-    expect(press(layer, "ArrowRight")).toBe("Free li");
-    expect(press(layer, "ArrowLeft")).toBe("Team li");
+    await expect(press(layer, "ArrowRight")).resolves.toBe("Pro li");
+    await expect(press(layer, "ArrowRight")).resolves.toBe("Team li");
+    await expect(press(layer, "ArrowRight")).resolves.toBe("Free li");
+    await expect(press(layer, "ArrowLeft")).resolves.toBe("Team li");
   });
 
   it("reaches siblings and children kept in wrappers that draw no box", async () => {
     const { layer } = await startPicking({ isWrapped: true });
     hideBoxless();
-    hover(layer, screen.getByRole("list"));
+    await hover(layer, screen.getByRole("list"));
 
-    expect(press(layer, "ArrowDown")).toBe("Free li");
-    expect(press(layer, "ArrowRight")).toBe("Pro li");
-    expect(press(layer, "ArrowUp")).toBe("Plans ul");
+    await expect(press(layer, "ArrowDown")).resolves.toBe("Free li");
+    await expect(press(layer, "ArrowRight")).resolves.toBe("Pro li");
+    await expect(press(layer, "ArrowUp")).resolves.toBe("Plans ul");
   });
 
   it("skips elements hidden on the page", async () => {
     const { layer } = await startPicking({ hasHidden: true });
-    hover(layer, plan("Free"));
+    await hover(layer, plan("Free"));
 
-    expect(press(layer, "ArrowRight")).toBe("Pro li");
+    await expect(press(layer, "ArrowRight")).resolves.toBe("Pro li");
   });
 });
 
 describe("walking the page in order with Tab", () => {
   it("goes through every element in page order and back with Shift", async () => {
     const { layer } = await startPicking();
-    hover(layer, plan("Free"));
+    await hover(layer, plan("Free"));
 
-    expect(press(layer, "Tab")).toBe("Pro li");
-    expect(press(layer, "Tab")).toBe("Pro strong");
-    expect(press(layer, "Tab", true)).toBe("Pro li");
+    await expect(press(layer, "Tab")).resolves.toBe("Pro li");
+    await expect(press(layer, "Tab")).resolves.toBe("Pro strong");
+    await expect(press(layer, "Tab", true)).resolves.toBe("Pro li");
   });
 });
 
 describe("where the keyboard starts", () => {
   it("starts from the element the pointer last aimed at after it leaves the page", async () => {
     const { layer } = await startPicking();
-    hover(layer, screen.getByText("Pro"));
-    fireEvent.pointerLeave(layer, { pointerType: "mouse" });
+    await hover(layer, screen.getByText("Pro"));
+    await fireEvent.pointerLeave(layer, { pointerType: "mouse" });
     expect(aimed(layer)).toBe("");
 
-    expect(press(layer, "ArrowUp")).toBe("Pro li");
+    await expect(press(layer, "ArrowUp")).resolves.toBe("Pro li");
   });
 });
 
@@ -256,7 +275,7 @@ describe("the label beside the aimed element", () => {
       value: () => new DOMRect(500, 210, 80, 20),
     });
 
-    hover(layer, plan("Team"));
+    await hover(layer, plan("Team"));
 
     await waitFor(() => {
       const outline = layer.querySelector<HTMLElement>('[data-kind="pick"]');
@@ -269,21 +288,21 @@ describe("the label beside the aimed element", () => {
 describe("scrolling while aiming", () => {
   it("aims at what comes under a resting pointer as the page scrolls", async () => {
     const { layer } = await startPicking();
-    hover(layer, plan("Free"));
+    await hover(layer, plan("Free"));
 
     pointAt(plan("Team"));
-    fireEvent.scroll(window);
+    await fireEvent.scroll(window);
 
     expect(aimed(layer)).toBe("Team li");
   });
 
   it("keeps the keyboard's aim when the page scrolls", async () => {
     const { layer } = await startPicking();
-    hover(layer, plan("Free"));
-    press(layer, "ArrowRight");
+    await hover(layer, plan("Free"));
+    await press(layer, "ArrowRight");
 
     pointAt(plan("Team"));
-    fireEvent.scroll(window);
+    await fireEvent.scroll(window);
 
     expect(aimed(layer)).toBe("Pro li");
   });
@@ -331,7 +350,7 @@ describe("wheeling over the page while picking", () => {
     });
     pointAt(plan("Pro"));
 
-    const isLeftToPage = fireEvent.wheel(layer, { deltaY: 40 });
+    const isLeftToPage = await fireEvent.wheel(layer, { deltaY: 40 });
 
     expect(area.top).toBe(40);
     expect(isLeftToPage).toBeFalsy();
@@ -346,7 +365,7 @@ describe("wheeling over the page while picking", () => {
     area.top = CONTENT_PX - AREA_PX;
     pointAt(plan("Pro"));
 
-    expect(fireEvent.wheel(layer, { deltaY: 40 })).toBeTruthy();
+    await expect(fireEvent.wheel(layer, { deltaY: 40 })).resolves.toBeTruthy();
   });
 
   it("leaves a mostly vertical swipe to the page over an area that only scrolls sideways", async () => {
@@ -357,16 +376,25 @@ describe("wheeling over the page while picking", () => {
     });
     pointAt(plan("Pro"));
 
-    const isLeftToPage = fireEvent.wheel(layer, { deltaX: 3, deltaY: 40 });
+    const isLeftToPage = await fireEvent.wheel(layer, {
+      deltaX: 3,
+      deltaY: 40,
+    });
 
     expect(area.left).toBe(0);
     expect(isLeftToPage).toBeTruthy();
   });
 });
 
-function pan(layer: HTMLElement, from: number, to: number): boolean {
-  fireEvent.touchStart(layer, { touches: [{ clientX: 10, clientY: from }] });
-  return fireEvent.touchMove(layer, {
+async function pan(
+  layer: HTMLElement,
+  from: number,
+  to: number
+): Promise<boolean> {
+  await fireEvent.touchStart(layer, {
+    touches: [{ clientX: 10, clientY: from }],
+  });
+  return await fireEvent.touchMove(layer, {
     touches: [{ clientX: 10, clientY: to }],
   });
 }
@@ -380,7 +408,7 @@ describe("panning the page with a finger while picking", () => {
     });
     pointAt(plan("Pro"));
 
-    const isLeftToPage = pan(layer, 100, 60);
+    const isLeftToPage = await pan(layer, 100, 60);
 
     expect(area.top).toBe(40);
     expect(isLeftToPage).toBeFalsy();
@@ -394,7 +422,7 @@ describe("panning the page with a finger while picking", () => {
     });
     pointAt(plan("Pro"));
 
-    const isLeftToPage = pan(layer, 60, 100);
+    const isLeftToPage = await pan(layer, 60, 100);
 
     expect(area.top).toBe(0);
     expect(isLeftToPage).toBeTruthy();
@@ -406,11 +434,13 @@ describe("panning the page with a finger while picking", () => {
       x: "hidden",
       y: "auto",
     });
-    hover(layer, plan("Free"));
-    pan(layer, 100, 60);
+    await hover(layer, plan("Free"));
+    await pan(layer, 100, 60);
 
-    hover(layer, plan("Team"));
-    fireEvent.touchMove(layer, { touches: [{ clientX: 10, clientY: 40 }] });
+    await hover(layer, plan("Team"));
+    await fireEvent.touchMove(layer, {
+      touches: [{ clientX: 10, clientY: 40 }],
+    });
 
     expect(area.top).toBe(60);
   });
@@ -424,8 +454,8 @@ describe("reading sources for the aimed element", () => {
     vi.useFakeTimers();
 
     for (const name of ["Free", "Pro", "Team"]) {
-      hover(layer, plan(name));
-      act(() => {
+      await hover(layer, plan(name));
+      await act(() => {
         vi.advanceTimersByTime(40);
       });
     }

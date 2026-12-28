@@ -1,11 +1,3 @@
-import "../../testing/instrument";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -16,7 +8,9 @@ import {
 } from "../../../protocol";
 import type { VoiceFollow } from "../../../voice/follow-cards";
 import type { DevRouteState, RefreshRoute } from "../../route/use-dev-route";
+import { cleanup, fireEvent, render, screen, within } from "../../testing/dom";
 import { captureClipboard, focusedIn } from "../../testing/layer-page";
+import { view } from "../../view/view";
 import { UNDO_NAME } from "../feedback/feedback-card";
 import { storeSession } from "../session/sync/voice-storage";
 import { setUpVoicePage, wait } from "../session/testing/voice-page";
@@ -82,16 +76,17 @@ const APPLIED_F1: VoiceFollow = {
   isFollowing: false,
 };
 
-function VoicePlace() {
-  const voice = useVoice({
+const VoicePlace = view("VoicePlace", {}, () => {
+  const refreshRoute = vi.fn<RefreshRoute>();
+  const voice = useVoice(() => ({
     components: [],
     isOffered: true,
     isShown: true,
-    refreshRoute: vi.fn<RefreshRoute>(),
+    refreshRoute,
     route: FOLLOWABLE,
-  });
-  return <VoiceHarness voice={voice} />;
-}
+  }));
+  return () => <VoiceHarness voice={voice.value} />;
+});
 
 async function showPlace(session: VoiceSession | null = null): Promise<void> {
   if (session) {
@@ -103,7 +98,7 @@ async function showPlace(session: VoiceSession | null = null): Promise<void> {
       isRecording: false,
     });
   }
-  render(<VoicePlace />);
+  render(() => <VoicePlace />);
   await wait(50);
 }
 
@@ -111,7 +106,7 @@ async function showWriterTray(
   session: VoiceSession | null = null
 ): Promise<void> {
   await showPlace(session);
-  fireEvent.click(
+  await fireEvent.click(
     screen.getByRole("button", { name: new RegExp(`^${AGENT_NAME}`, "u") })
   );
 }
@@ -132,7 +127,9 @@ describe("following a session from the developer's coding agent", () => {
 
     expect(screen.getByRole("button", { name: START_NAME })).toBeTruthy();
     expect(screen.queryByText(WAITING_NAME)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: COPY_PROMPT_NAME })
+    );
 
     await wait(50);
 
@@ -145,7 +142,9 @@ describe("following a session from the developer's coding agent", () => {
   it("does not wait for an agent when the prompt never reached the clipboard", async () => {
     captureClipboard().mockRejectedValue(new Error("Denied"));
     await showWriterTray();
-    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: COPY_PROMPT_NAME })
+    );
     await wait(50);
 
     expect(screen.getByRole("button", { name: "Copy failed" })).toBeTruthy();
@@ -155,9 +154,11 @@ describe("following a session from the developer's coding agent", () => {
   it("previews exactly what Copy prompt copies", async () => {
     const writeText = captureClipboard();
     await showWriterTray();
-    fireEvent.click(screen.getByText(PREVIEW_NAME));
+    await fireEvent.click(screen.getByText(PREVIEW_NAME));
 
-    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: COPY_PROMPT_NAME })
+    );
     await wait(50);
 
     expect(writeText).toHaveBeenLastCalledWith(
@@ -167,7 +168,9 @@ describe("following a session from the developer's coding agent", () => {
 
   it("marks the agent as following once it called in, and stops offering the prompt", async () => {
     await showWriterTray();
-    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: COPY_PROMPT_NAME })
+    );
 
     route.server().follow = { cards: {}, isFast: false, isFollowing: true };
     await wait(2100);
@@ -212,7 +215,7 @@ describe("choosing what the following agent gets", () => {
     await showWriterTray();
     route.server().goDown();
     const fast = screen.getByRole("button", { name: FAST_NAME });
-    fireEvent.click(fast);
+    await fireEvent.click(fast);
     expect(fast.getAttribute("aria-pressed")).toBe("true");
     await wait(100);
 
@@ -222,7 +225,7 @@ describe("choosing what the following agent gets", () => {
   it("switches the agent to fast mode", async () => {
     route.server().follow = { cards: {}, isFast: false, isFollowing: true };
     await showWriterTray();
-    fireEvent.click(screen.getByRole("button", { name: FAST_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: FAST_NAME }));
     await wait(2100);
 
     expect(route.server().follow.isFast).toBeTruthy();
@@ -240,11 +243,16 @@ describe("adding context for the agent to the prompt", () => {
   it("copies what the developer adds, and keeps it for the next session", async () => {
     const writeText = captureClipboard();
     await showWriterTray();
-    fireEvent.click(screen.getByText(PREVIEW_NAME));
-    fireEvent.change(screen.getByRole("textbox", { name: CONTEXT_NAME }), {
-      target: { value: CONTEXT },
-    });
-    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
+    await fireEvent.click(screen.getByText(PREVIEW_NAME));
+    await fireEvent.change(
+      screen.getByRole("textbox", { name: CONTEXT_NAME }),
+      {
+        target: { value: CONTEXT },
+      }
+    );
+    await fireEvent.click(
+      screen.getByRole("button", { name: COPY_PROMPT_NAME })
+    );
     await wait(50);
 
     expect(writeText).toHaveBeenLastCalledWith(
@@ -253,7 +261,7 @@ describe("adding context for the agent to the prompt", () => {
 
     cleanup();
     await showWriterTray();
-    fireEvent.click(screen.getByText(PREVIEW_NAME));
+    await fireEvent.click(screen.getByText(PREVIEW_NAME));
 
     expect(screen.getByRole("textbox", { name: CONTEXT_NAME })).toHaveProperty(
       "value",
@@ -264,13 +272,18 @@ describe("adding context for the agent to the prompt", () => {
   it("copies the prompt alone while nothing is added", async () => {
     const writeText = captureClipboard();
     await showWriterTray();
-    fireEvent.click(screen.getByText(PREVIEW_NAME));
+    await fireEvent.click(screen.getByText(PREVIEW_NAME));
     const alone = screen.getByLabelText(PROMPT_PREVIEW_NAME).textContent;
 
-    fireEvent.change(screen.getByRole("textbox", { name: CONTEXT_NAME }), {
-      target: { value: "   " },
-    });
-    fireEvent.click(screen.getByRole("button", { name: COPY_PROMPT_NAME }));
+    await fireEvent.change(
+      screen.getByRole("textbox", { name: CONTEXT_NAME }),
+      {
+        target: { value: "   " },
+      }
+    );
+    await fireEvent.click(
+      screen.getByRole("button", { name: COPY_PROMPT_NAME })
+    );
     await wait(50);
 
     expect(writeText).toHaveBeenLastCalledWith(alone);
@@ -284,7 +297,9 @@ describe("the cards a following agent works on", () => {
     const card = cardTitled("Make Save primary");
     expect(within(card).getByText(APPLIED_NOTE)).toBeTruthy();
 
-    fireEvent.click(within(card).getByRole("button", { name: UNDO_NAME }));
+    await fireEvent.click(
+      within(card).getByRole("button", { name: UNDO_NAME })
+    );
     await wait(50);
 
     const posted = route
@@ -305,7 +320,7 @@ describe("the cards a following agent works on", () => {
     const card = cardTitled("Make Save primary");
     const undo = within(card).getByRole("button", { name: UNDO_NAME });
     undo.focus();
-    fireEvent.click(undo);
+    await fireEvent.click(undo);
     await wait(50);
 
     expect(
@@ -318,7 +333,7 @@ describe("the cards a following agent works on", () => {
     route.server().follow = APPLIED_F1;
     await showPlace(REVIEWED);
 
-    fireEvent.click(screen.getByRole("button", { name: COPY_LEFT_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: COPY_LEFT_NAME }));
 
     await wait(50);
 

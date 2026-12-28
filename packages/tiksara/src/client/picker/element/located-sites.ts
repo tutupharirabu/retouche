@@ -1,10 +1,11 @@
-import type { CodeFile } from "../../code/mapped/mapped-source";
-import { fiberOfNode, ownerName } from "../../fiber/react-fiber";
+import type { ComputedRef } from "vue";
+
+import type { SourceFile } from "../../../protocol";
 import { sourceOfElement, vueName } from "../../vue/vue-tree";
 import { type ElementNaming, useElementName } from "./element-naming";
 
 export interface SiteLocation {
-  file: CodeFile | null;
+  file: SourceFile | null;
   line: number | null;
   path: string;
 }
@@ -18,13 +19,10 @@ export interface ElementSites {
 const located = new WeakMap<Element, ElementSites>();
 const listeners = new Set<() => void>();
 
-/** Null in a production build, whose React names no component. */
+/** Null in a production build, whose Vue names no component. */
 export function componentOf(element: Element): string | null {
   const sites = located.get(element);
-  return sites
-    ? sites.componentName
-    : (ownerName(fiberOfNode(element)?._debugOwner) ??
-        vueName(sourceOfElement(element)?.owner));
+  return sites ? sites.componentName : vueName(sourceOfElement(element)?.owner);
 }
 
 export function storeSites(element: Element, sites: ElementSites): void {
@@ -50,6 +48,8 @@ export const COMPONENT_NAMING: ElementNaming = {
   subscribe: onSitesLocated,
 };
 
-export function useComponentName(element: Element | null): string | null {
+export function useComponentName(
+  element: () => Element | null
+): ComputedRef<string | null> {
   return useElementName(COMPONENT_NAMING, element);
 }

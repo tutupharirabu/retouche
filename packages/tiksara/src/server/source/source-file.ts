@@ -1,12 +1,11 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join } from "node:path";
 
-import { CONFIG_FILE, isServerFrame, type SourceFile } from "../../protocol";
+import { CONFIG_FILE, type SourceFile } from "../../protocol";
 import { elementPlace } from "../../source/jsx-range";
 import { failure, type RouteOutcome } from "../json-response";
 import { pathsBelow } from "./paths-below";
 import type { ProjectRoots } from "./project-roots";
-import { mapServerFrame, QUERY_OR_HASH } from "./server-frame";
 import { workspaceRelativePath } from "./workspace-path";
 
 const MAX_SOURCE_BYTES = 1_048_576;
@@ -28,20 +27,11 @@ const EXTENSION_REFUSAL = `Tiksara only reads source files (${SOURCE_EXTENSIONS.
 const OUTSIDE_WORKSPACE_REFUSAL =
   "Tiksara only reads files inside your repository.";
 const NODE_MODULES_REFUSAL = "Tiksara does not read files inside node_modules.";
-const TURBOPACK_MODULE_SUFFIX = /(?: \[[\w-]+\])+(?: \([\w-]+\))*$/;
+// Only past a file's extension: a folder may hold a `#` of its own, `/src/C#/App.tsx`.
+const QUERY_OR_HASH = /(?<=\.\w+)[?#].*$/;
 const URL_PREFIXES = [/^file:\/\//, /^https?:\/\/[^/]*/];
 const SLASH_BEFORE_DRIVE = /^\/(?=[a-z]:[\\/])/i;
-const BUNDLER_PREFIXES = [
-  /^rsc:\/\/React\/[^/]+\//,
-  /^webpack-internal:\/{2,}/,
-  /^webpack:\/\/[^/]*\//,
-  /^turbopack:\/{2,}/,
-  /^\[project\]\//,
-  /^\(app-pages-browser\)\//,
-  /^\([\w-]+\)\/(?=\.\/)/,
-  /^\/@fs(?=\/)/,
-  /^\.\//,
-];
+const BUNDLER_PREFIXES = [/^\/@fs(?=\/)/, /^\.\//];
 
 interface LocatedFile {
   realPath: string;
@@ -78,10 +68,7 @@ function stripFirstPrefix(fileName: string, prefixes: RegExp[]): string {
 }
 
 export function normalizeSourceFileName(rawFileName: string): string {
-  let fileName = rawFileName
-    .trim()
-    .replace(QUERY_OR_HASH, "")
-    .replace(TURBOPACK_MODULE_SUFFIX, "");
+  let fileName = rawFileName.trim().replace(QUERY_OR_HASH, "");
   let isUrlEncoded = false;
 
   for (let pass = 0; pass < MAX_NORMALIZE_PASSES; pass += 1) {
@@ -108,7 +95,7 @@ function foldersUpToWorkspace(roots: ProjectRoots): string[] {
   return folders;
 }
 
-// A bundler's `[project]` is the folder of its lockfile, anywhere between the app and the repository.
+// A relative path may be written from any folder between the app and the workspace.
 function candidatePaths(fileName: string, roots: ProjectRoots): string[] {
   const candidates = foldersUpToWorkspace(roots).map((folder) =>
     join(folder, fileName)
@@ -204,44 +191,31 @@ async function locateSourceFile(
   return failure(`Could not find ${fileName} in ${roots.workspaceRoot}.`, 404);
 }
 
-async function namedRequest(
-  frame: SourceRequest,
-  roots: ProjectRoots
-): Promise<RouteOutcome<{ fileName: string; request: SourceRequest }>> {
-  if (
-    frame.fileName.length > MAX_FILE_NAME_LENGTH ||
-    frame.fileName.includes("\0")
-  ) {
+function checkedFileName(asked: string): RouteOutcome<string> {
+  if (asked.length > MAX_FILE_NAME_LENGTH || asked.includes("\0")) {
     return failure("That source file name is not a valid path.", 400);
   }
-  const mapped = isServerFrame(frame.fileName)
-    ? await mapServerFrame(frame, roots.workspaceRoot)
-    : { ok: true as const, value: frame };
-  if (!mapped.ok) {
-    return mapped;
-  }
-  const fileName = normalizeSourceFileName(mapped.value.fileName);
+  const fileName = normalizeSourceFileName(asked);
   if (fileName === "") {
     return failure("A source file name is required.", 400);
   }
   if (!isSourceExtension(fileName)) {
     return failure(EXTENSION_REFUSAL, 403);
   }
-  return { ok: true, value: { fileName, request: mapped.value } };
+  return { ok: true, value: fileName };
 }
 
 export async function readSourceFile(
-  frame: SourceRequest,
+  request: SourceRequest,
   roots: ProjectRoots,
   urlBase = "/"
 ): Promise<RouteOutcome<SourceFile>> {
-  const named = await namedRequest(frame, roots);
-  if (!named.ok) {
-    return named;
+  const fileName = checkedFileName(request.fileName);
+  if (!fileName.ok) {
+    return fileName;
   }
-  const { fileName, request } = named.value;
 
-  const located = await locateSourceFile(fileName, roots, urlBase);
+  const located = await locateSourceFile(fileName.value, roots, urlBase);
   if (!located.ok) {
     return located;
   }

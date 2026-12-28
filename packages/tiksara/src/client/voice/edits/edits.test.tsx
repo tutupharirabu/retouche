@@ -1,5 +1,3 @@
-import "../../testing/instrument";
-import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -11,6 +9,8 @@ import {
 } from "../../../protocol";
 import type { ApplyEnding, ApplyLine } from "../../../voice/apply/apply-wire";
 import type { DevRouteState, RefreshRoute } from "../../route/use-dev-route";
+import { fireEvent, render, screen, within } from "../../testing/dom";
+import { view } from "../../view/view";
 import { storeSession } from "../session/sync/voice-storage";
 import { setUpVoicePage, wait } from "../session/testing/voice-page";
 import {
@@ -88,16 +88,17 @@ const ENDINGS: [ApplyEnding["end"], string][] = [
   ["rested", "No voice session for 30 minutes."],
 ];
 
-function EditPlace() {
-  const voice = useVoice({
+const EditPlace = view("EditPlace", {}, () => {
+  const refreshRoute = vi.fn<RefreshRoute>();
+  const voice = useVoice(() => ({
     components: [],
     isOffered: true,
     isShown: true,
-    refreshRoute: vi.fn<RefreshRoute>(),
+    refreshRoute,
     route: EDITABLE,
-  });
-  return <VoiceHarness voice={voice} />;
-}
+  }));
+  return () => <VoiceHarness voice={voice.value} />;
+});
 
 async function showEditTray(session: VoiceSession = REVIEWED): Promise<void> {
   route.server().apply.isEnabled = true;
@@ -108,16 +109,18 @@ async function showEditTray(session: VoiceSession = REVIEWED): Promise<void> {
     id: session.id,
     isRecording: false,
   });
-  render(<EditPlace />);
+  render(() => <EditPlace />);
   await wait(50);
-  fireEvent.click(
+  await fireEvent.click(
     screen.getByRole("button", { name: new RegExp(`^${AGENT_NAME}`, "u") })
   );
 }
 
 async function startEditing(): Promise<void> {
   await showEditTray();
-  fireEvent.click(screen.getByRole("button", { name: START_EDITING_NAME }));
+  await fireEvent.click(
+    screen.getByRole("button", { name: START_EDITING_NAME })
+  );
   await wait(100);
 }
 
@@ -150,9 +153,9 @@ function savedCard(): HTMLElement {
 describe("running the edit agent from the page", () => {
   it("keeps only the prompt while edit mode is off", async () => {
     route.server().apply.isEnabled = false;
-    render(<EditPlace />);
+    render(() => <EditPlace />);
     await wait(50);
-    fireEvent.click(
+    await fireEvent.click(
       screen.getByRole("button", { name: new RegExp(`^${AGENT_NAME}`, "u") })
     );
 
@@ -174,7 +177,9 @@ describe("running the edit agent from the page", () => {
     ]);
     expect(screen.getByText("Mastra Code ready to edit")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: STOP_EDITING_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: STOP_EDITING_NAME })
+    );
     await wait(100);
 
     expect(applyAsks().at(-1)).toStrictEqual({ kind: "stop" });
@@ -188,7 +193,9 @@ describe("running the edit agent from the page", () => {
 describe("sharing the edit agent with another tab", () => {
   it("can stop the run that comes after a stopped one", async () => {
     await startEditing();
-    fireEvent.click(screen.getByRole("button", { name: STOP_EDITING_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: STOP_EDITING_NAME })
+    );
     await wait(100);
     const at = Date.now();
     const { apply } = route.server();
@@ -198,7 +205,7 @@ describe("sharing the edit agent with another tab", () => {
 
     const stop = screen.getByRole("button", { name: STOP_EDITING_NAME });
     expect(stop.getAttribute("aria-busy")).toBe("false");
-    fireEvent.click(stop);
+    await fireEvent.click(stop);
     await wait(100);
     expect(apply.run).toBeNull();
   });
@@ -267,7 +274,7 @@ describe("showing the agent's edit on its card", () => {
     expect(card.getByText("src/save.tsx")).toBeTruthy();
     expect(card.getByText("Mastra Code asks: Edit src/save.tsx")).toBeTruthy();
 
-    fireEvent.click(card.getByRole("button", { name: "Allow" }));
+    await fireEvent.click(card.getByRole("button", { name: "Allow" }));
     await wait(100);
 
     expect(applyAsks().at(-1)).toStrictEqual({

@@ -25,7 +25,7 @@ function listeningTray(voice: Voice): TrayView {
   const { actions, isChecking, preferences } = voice;
   const offer = listeningOffer(voice);
   return {
-    body:
+    body: () =>
       offer === "language" ? (
         <LanguageSelect
           language={preferences.language}
@@ -37,7 +37,7 @@ function listeningTray(voice: Voice): TrayView {
         <ListeningOptions voice={voice} />
       ),
     fixes: ["hearing", "language"],
-    icon: <WaveIcon />,
+    icon: () => <WaveIcon />,
     isBusy: isChecking,
     isOffered: offer !== null,
     label: listeningLabel(voice),
@@ -54,14 +54,14 @@ function writerLabel({ agents, preferences }: Voice): string {
 function writerTray(voice: Voice): TrayView {
   const { agents, follow, isChecking } = voice;
   return {
-    body: (
+    body: () => (
       <>
         {agents !== null && <AgentChoice agents={agents} voice={voice} />}
         {follow !== null && <FollowSection setup={follow} voice={voice} />}
       </>
     ),
     fixes: [],
-    icon: <SparkIcon />,
+    icon: () => <SparkIcon />,
     isBusy: isChecking,
     isOffered: isChecking || agents !== null || follow !== null,
     label: writerLabel(voice),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { computed, type ComputedRef, shallowRef } from "vue";
 
 import {
   ENDPOINTS,
@@ -6,6 +6,7 @@ import {
   voiceHistorySchema,
 } from "../../../../protocol";
 import { callDevRoute } from "../../../route/dev-route";
+import { afterRender } from "../../../view/after-render";
 import type { HistoryState, SessionShelf } from "./session-history";
 
 async function fetchHistory(): Promise<HistoryState> {
@@ -20,42 +21,43 @@ async function fetchHistory(): Promise<HistoryState> {
   }
 }
 
-export function useSessionHistory(): SessionShelf {
-  const [state, setState] = useState<HistoryState>({ kind: "loading" });
-  useEffect(() => {
-    let isCurrent = true;
-    const load = async () => {
-      const next = await fetchHistory();
-      if (isCurrent) {
-        setState(next);
-      }
-    };
-    void load();
-    return () => {
-      isCurrent = false;
-    };
-  }, []);
-  return {
-    reload: async () => {
-      // A list that failed has nothing to keep on screen, so its retry shows as one.
-      setState((current) =>
-        current.kind === "failed" ? { kind: "loading" } : current
-      );
-      setState(await fetchHistory());
-    },
-    remove: async (id) => {
-      try {
-        const { sessions } = await callDevRoute({
-          body: { delete: id } satisfies VoiceHistoryRequest,
-          endpoint: ENDPOINTS.voiceHistory,
-          schema: voiceHistorySchema,
-        });
-        setState({ kind: "ready", sessions });
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    state,
+export function useSessionHistory(): ComputedRef<SessionShelf> {
+  const state = shallowRef<HistoryState>({ kind: "loading" });
+  const reload = async () => {
+    // A list that failed has nothing to keep on screen, so its retry shows as one.
+    if (state.value.kind === "failed") {
+      state.value = { kind: "loading" };
+    }
+    state.value = await fetchHistory();
   };
+  const remove = async (id: string) => {
+    try {
+      const { sessions } = await callDevRoute({
+        body: { delete: id } satisfies VoiceHistoryRequest,
+        endpoint: ENDPOINTS.voiceHistory,
+        schema: voiceHistorySchema,
+      });
+      state.value = { kind: "ready", sessions };
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  afterRender(
+    () => [],
+    () => {
+      let isCurrent = true;
+      const load = async () => {
+        const next = await fetchHistory();
+        if (isCurrent) {
+          state.value = next;
+        }
+      };
+      void load();
+      return () => {
+        isCurrent = false;
+      };
+    }
+  );
+  return computed<SessionShelf>(() => ({ reload, remove, state: state.value }));
 }

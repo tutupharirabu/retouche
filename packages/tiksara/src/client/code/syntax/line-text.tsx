@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
 import type { ParsedLine, ParsedToken } from "sugar-high/core";
+import type { VNodeChild } from "vue";
 
+import { view } from "../../view/view";
 import type { CodeMarks } from "../source-reading";
 
 interface PlacedToken extends ParsedToken {
@@ -29,8 +30,8 @@ function markEdges(text: string, pattern: RegExp | null): number[] {
 function tokenSpans(
   tokens: readonly PlacedToken[],
   range: { end: number; start: number }
-): ReactNode[] {
-  return tokens.flatMap<ReactNode>((token) => {
+): VNodeChild[] {
+  return tokens.flatMap<VNodeChild>((token) => {
     const start = Math.max(token.start, range.start);
     const end = Math.min(token.start + token.value.length, range.end);
     if (start >= end) {
@@ -47,22 +48,19 @@ function tokenSpans(
   });
 }
 
-export function LineText({
-  change,
-  line,
-  pattern,
-}: {
+export const LineText = view<{
   change: CodeMarks["change"];
   line: ParsedLine;
   pattern: RegExp | null;
-}) {
+}>("LineText", { change: null, line: null, pattern: null }, (props) => () => {
+  const { change, line, pattern } = props;
   const text = line.value;
   if (text === "") {
     return " ";
   }
   const tokens = placeTokens(line.tokens);
   const edges = [0, ...markEdges(text, pattern), text.length];
-  return edges.slice(1).flatMap<ReactNode>((end, index) => {
+  return edges.slice(1).flatMap<VNodeChild>((end, index) => {
     const start = edges[index] ?? 0;
     return index % 2 === 1 ? (
       <mark data-change={change} key={start}>
@@ -72,4 +70,4 @@ export function LineText({
       tokenSpans(tokens, { end, start })
     );
   });
-}
+});
