@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "retouche-workspace",
+      "name": "tiksara-workspace",
       "devDependencies": {
         "@types/node": "^26.1.2",
         "oxfmt": "^0.78.0",
@@ -14,11 +14,11 @@
         "zod": "^4.6.5",
       },
     },
-    "packages/retouche": {
-      "name": "retouche-vue",
+    "packages/tiksara": {
+      "name": "tiksara",
       "version": "0.1.11",
       "bin": {
-        "retouche": "dist/cli.js",
+        "tiksara": "dist/cli.js",
       },
       "dependencies": {
         "@agentclientprotocol/sdk": "^2.12.0",
@@ -695,7 +695,7 @@
 
     "restore-cursor": ["restore-cursor@5.1.0", "", { "dependencies": { "onetime": "^7.0.0", "signal-exit": "^4.1.0" } }, "sha512-oMA2dcrw6u0YfxJQXm342bFKX/E4sG9rbTzO9ptUcR/e8A33cHuvStiYOwH7fszkZlZ1z/ta9AAoPk2F4qIOHA=="],
 
-    "retouche-vue": ["retouche-vue@workspace:packages/retouche"],
+    "tiksara": ["tiksara@workspace:packages/tiksara"],
 
     "rettime": ["rettime@0.11.13", "", {}, "sha512-kzDWDmrxn6KPqqyFaBcXtV+GzaUzgYulSrWBetyxsPZjlXabWoeg3uZJU+zK/TnFUtkWC2Yw7J/VAWYnzy0tRA=="],
 

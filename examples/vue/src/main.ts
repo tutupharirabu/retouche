@@ -6,9 +6,9 @@ import App from "./App.vue";
 createApp(App).mount("#app");
 
 if (import.meta.env.DEV) {
-  const [{ mountRetouche }, { default: config }] = await Promise.all([
-    import("retouche-dev/vue"),
-    import("../retouche.config"),
+  const [{ mountTiksara }, { default: config }] = await Promise.all([
+    import("tiksara"),
+    import("../tiksara.config"),
   ]);
-  mountRetouche({ config });
+  mountTiksara({ config });
 }

@@ -26,7 +26,7 @@ const SERVER_ONLY =
 const SHARED =
   "Pure code runs in the overlay and the dev route alike: take it as a parameter.";
 
-const SRC = "packages/retouche/src";
+const SRC = "packages/tiksara/src";
 const PURE_FILES = [
   `${SRC}/{host,rules,source,voice}/**`,
   `${SRC}/{clock,element-markdown,hand-arrow,protocol,theme}.ts`,
@@ -60,7 +60,7 @@ export default defineConfig({
   options: { typeAware: true },
   overrides: [
     {
-      files: ["packages/retouche/**"],
+      files: ["packages/tiksara/**"],
       rules: { "no-restricted-imports": restrictedImports([]) },
     },
     {
@@ -122,8 +122,8 @@ export default defineConfig({
       // Where printing is the job: scripts, what the terminal and the page's console are told, and the app's own logs held quiet.
       files: [
         "scripts/**",
-        `${SRC}/live/retouche-live.tsx`,
-        `${SRC}/retouche.tsx`,
+        `${SRC}/live/tiksara-live.tsx`,
+        `${SRC}/tiksara.tsx`,
         `${SRC}/server/handler.ts`,
         `${SRC}/server/live/route/live-code.ts`,
         `${SRC}/server/live/route/live-route.ts`,
@@ -134,7 +134,7 @@ export default defineConfig({
       rules: { "no-console": "off" },
     },
     {
-      files: ["packages/retouche/src/server/deferred.ts"],
+      files: ["packages/tiksara/src/server/deferred.ts"],
       rules: { "promise/avoid-new": "off" },
     },
   ],

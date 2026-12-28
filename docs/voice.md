@@ -4,9 +4,9 @@ Talk while pointing at the page, and an agent turns what you said into feedback 
 
 Each card says what to change, quotes you, names the component and its call site, and shows the screenshot with the element outlined and an arrow on it. Copy all hands the session to any coding agent as markdown, with what to do with it and each screenshot saved as a file it can open. Every session is saved on your computer, outside the project.
 
-The writer is your own Claude Code, Codex, Mastra Code or Oh My Pi, any agent from the [ACP Registry](https://agentclientprotocol.com/get-started/registry) installed on your computer, or any ACP agent or OpenAI-compatible model you add. Retouche runs it in the background, so there is nothing to launch or keep open.
+The writer is your own Claude Code, Codex, Mastra Code or Oh My Pi, any agent from the [ACP Registry](https://agentclientprotocol.com/get-started/registry) installed on your computer, or any ACP agent or OpenAI-compatible model you add. Tiksara runs it in the background, so there is nothing to launch or keep open.
 
-Voice sessions are experimental. Nothing listens until you press Start recording, and `<Retouche config={config} voice={false} />` takes them off the bar. They run in development; to record on the production site, with the same bar and panel, see [Recording on your deployed site](live.md).
+Voice sessions are experimental. Nothing listens until you press Start recording, and `mountTiksara({ config, voice: false })` takes them off the bar. They run in development only.
 
 ## Start screen
 
@@ -50,17 +50,17 @@ Coming back to a tab left alone for more than 15 minutes opens a new session, an
 
 ## Apply as you talk
 
-While you record, a coding agent can make each change as you say it. Your own agent can follow the session from its chat, or, with `voice.apply` on, Retouche runs one for you.
+While you record, a coding agent can make each change as you say it. Your own agent can follow the session from its chat, or, with `voice.apply` on, Tiksara runs one for you.
 
 ### Your own agent
 
-1. Copy prompt, under Apply as you talk in the voice place's settings, copies the prompt for Claude Code, Codex, Cursor or any agent that runs commands. Agents that prefer MCP get the same feed from `retouche mcp`. Preview, beside Copy prompt, shows exactly what it copies and takes what else your agent should do with each card.
-2. The agent loops on `retouche next`, which hands it each card once you have moved on from it or gone quiet, and takes back its report. Once it calls in, Apply as you talk shows Agent following in place of the prompt.
+1. Copy prompt, under Apply as you talk in the voice place's settings, copies the prompt for Claude Code, Codex, Cursor or any agent that runs commands. Agents that prefer MCP get the same feed from `tiksara mcp`. Preview, beside Copy prompt, shows exactly what it copies and takes what else your agent should do with each card.
+2. The agent loops on `tiksara next`, which hands it each card once you have moved on from it or gone quiet, and takes back its report. Once it calls in, Apply as you talk shows Agent following in place of the prompt.
 3. Each card then shows what the agent did with it (working, applied, skipped or reverted) with its note. Ask the agent to undo sends an applied card back, and Copy what's left hands over only what is left.
 
-Fast, beside Apply as you talk, hands the agent what you say as soon as you say it, without waiting for the written card. `retouche next` reads it on each call, so it applies from the agent's next call, without pasting the prompt again.
+Fast, beside Apply as you talk, hands the agent what you say as soon as you say it, without waiting for the written card. `tiksara next` reads it on each call, so it applies from the agent's next call, without pasting the prompt again.
 
-Retouche edits nothing here: your agent does, on its own permissions, and the feed goes through files in your data folder, never the dev route.
+Tiksara edits nothing here: your agent does, on its own permissions, and the feed goes through files in your data folder, never the dev route.
 
 ### Edit mode
 
@@ -68,7 +68,7 @@ With `voice.apply` on in the dev server's options, Apply as you talk also offers
 
 1. Edited by picks the agent that edits, apart from the one under Written by, so each keeps its own model and effort. An agent edits through the Agent Client Protocol: Mastra Code, Oh My Pi and ACP agents as they are, Claude Code and Codex through their ACP adapter. Without it, the command that installs it sits under Edited by; a signed-out agent shows the command that signs it in.
 2. Start editing starts the agent in the project. Apply as you talk then says it is ready, which card it is applying, or that it waits for your OK, with Stop editing beside it. Started on your last recording after it ended, the agent applies that recording's cards.
-3. The card being worked on shows the tools the agent runs, then its report, as with your own agent. When the agent asks before a step, the card shows its question with the options the agent gives, under the agent's own names, and the agent waits until you answer. Retouche never answers for you. A question with no options to pick, such as one you would type an answer into, is dismissed, and the agent goes on without it. Oh My Pi asks before every edit and command.
+3. The card being worked on shows the tools the agent runs, then its report, as with your own agent. When the agent asks before a step, the card shows its question with the options the agent gives, under the agent's own names, and the agent waits until you answer. Tiksara never answers for you. A question with no options to pick, such as one you would type an answer into, is dismissed, and the agent goes on without it. Oh My Pi asks before every edit and command.
 4. Stop editing, on the card or under Apply as you talk, ends the run. It also ends after 30 minutes without a voice session, or when the agent exits, and Apply as you talk then says why.
 
 A model or effort changed under Edited by reaches the running agent on its next card. Fast works as it does for your own agent. A reloaded page picks the run up where it is.
@@ -77,14 +77,14 @@ Turn `voice.apply` on only for an app you trust: while it is on, any script in t
 
 ## Setting up writers and speech-to-text
 
-Voice sessions find Claude Code, Codex and Mastra Code on their own, and a Groq, Mistral or OpenAI key in the dev server's environment or the app's `.env.local`. Any other writer, and any other transcriber, go in the dev server's options, never in `retouche.config.ts`: they name commands to run and keys to read, which the browser never sees.
+Voice sessions find Claude Code, Codex and Mastra Code on their own, and a Groq, Mistral or OpenAI key in the dev server's environment or the app's `.env.local`. Any other writer, and any other transcriber, go in the dev server's options, never in `tiksara.config.ts`: they name commands to run and keys to read, which the browser never sees.
 
 | To | Set up |
 | --- | --- |
 | Record, then copy what you said and the screenshots for any agent | Nothing beyond the dev route |
-| Have Claude Code, Codex, Mastra Code or Oh My Pi write the feedback | Install it and sign in once from a terminal; Retouche finds it, and checks the sign-in of Claude Code and Codex each time you come back to the page |
-| Have another agent write it | Install one from the + beside Agent; Retouche finds it. Or an `acp` entry in `voice.agents` for one the registry doesn't list |
-| Have Retouche run the agent that applies each card | `voice.apply: true`, then an agent that speaks ACP under Edited by: Mastra Code, Oh My Pi or any ACP agent as it is, Claude Code with `claude-agent-acp` installed, Codex with `codex-acp` |
+| Have Claude Code, Codex, Mastra Code or Oh My Pi write the feedback | Install it and sign in once from a terminal; Tiksara finds it, and checks the sign-in of Claude Code and Codex each time you come back to the page |
+| Have another agent write it | Install one from the + beside Agent; Tiksara finds it. Or an `acp` entry in `voice.agents` for one the registry doesn't list |
+| Have Tiksara run the agent that applies each card | `voice.apply: true`, then an agent that speaks ACP under Edited by: Mastra Code, Oh My Pi or any ACP agent as it is, Claude Code with `claude-agent-acp` installed, Codex with `codex-acp` |
 | Have a model write it through its API, or a local one | An `endpoint` entry in `voice.agents` |
 | Listen on this device | Nothing: Chrome offers it per language and downloads it once |
 | Listen through a speech-to-text API, in any browser | Add a Groq, Mistral or OpenAI key from the start screen, or set `GROQ_API_KEY`, `MISTRAL_API_KEY` or `OPENAI_API_KEY` in the dev server's environment or the app's `.env.local`; `voice.transcriber` for any other OpenAI-compatible API |
@@ -93,15 +93,14 @@ Voice sessions find Claude Code, Codex and Mastra Code on their own, and a Groq,
 
 A key found in the environment is offered but only used once you pick it. A saved key wins over the same provider's environment variable.
 
-A key added from the start screen goes once to the dev route, which checks it with the provider before keeping it and never sends it back. It is kept for every project in `~/.config/retouche/keys.json` (under `$XDG_CONFIG_HOME` or `%APPDATA%` when set), readable only by you, never in the repo. Forget key, next to it in Listening, deletes it on a second press.
+A key added from the start screen goes once to the dev route, which checks it with the provider before keeping it and never sends it back. It is kept for every project in `~/.config/tiksara/keys.json` (under `$XDG_CONFIG_HOME` or `%APPDATA%` when set), readable only by you, never in the repo. Forget key, next to it in Listening, deletes it on a second press.
 
 While you type it, the key is in the page, where any script running there, the app's or an extension's, could read it. A key in the environment or `.env.local` never enters the browser:
 
-- Next.js loads `.env.local` into the environment; the route drops every variable Next loaded from the app's env files except `RETOUCHE_` variables and the keys Retouche reads.
-- The Vite plugin reads the app's env files, `.env`, `.env.local` and their mode variants, and takes from them only `RETOUCHE_` variables and the keys Retouche reads.
-- The keys Retouche reads stay in the dev server: no agent it runs gets any variable from the app's env files but `RETOUCHE_` ones, so Codex never bills an `OPENAI_API_KEY` the app keeps there.
-- Either way, the app's other secrets stay out of the route and its agents.
-- Keep `.env.local` out of git, and never prefix a key with `VITE_` or `NEXT_PUBLIC_`, which bundles it into the page.
+- The Vite plugin reads the app's env files, `.env`, `.env.local` and their mode variants, and takes from them only `TIKSARA_` variables and the keys Tiksara reads.
+- The keys Tiksara reads stay in the dev server: no agent it runs gets any variable from the app's env files but `TIKSARA_` ones, so Codex never bills an `OPENAI_API_KEY` the app keeps there.
+- The app's other secrets stay out of the route and its agents.
+- Keep `.env.local` out of git, and never prefix a key with `VITE_` or `NUXT_PUBLIC_`, which hands it to the page.
 
 | Provider | Model | How |
 | --- | --- | --- |
@@ -113,7 +112,7 @@ While you type it, the key is in the page, where any script running there, the a
 
 ```ts
 // vite.config.ts
-retouche({
+tiksara({
   voice: {
     agents: [
       { kind: "acp", name: "Copilot", command: "copilot", args: ["--acp"] },
@@ -141,19 +140,17 @@ retouche({
 });
 ```
 
-On Next.js, pass the same options to the route: `export const { GET, POST } = createRoute({ voice: { … } })`, with `createRoute` from `retouche-dev/next`. On Bun, pass them to `retoucheRoutes({ voice: { … } })` from `retouche-dev/bun`.
-
 | Field | Purpose |
 | --- | --- |
 | `voice.agents` | Writers offered next to the built-in ones, in this order. Each `name` is shown in the panel and must differ from the others and from the built-in agents |
-| `kind: "acp"` | Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) on stdio, started with `command` and `args`: `copilot --acp`, `gemini --acp`, `opencode acp` and others. It is listed when `command` is found. It runs in a temporary folder, gets no file system or terminal from Retouche, and of the permissions it asks for, only reading and searching files inside that folder are granted; what it does without asking is up to the agent |
+| `kind: "acp"` | Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) on stdio, started with `command` and `args`: `copilot --acp`, `gemini --acp`, `opencode acp` and others. It is listed when `command` is found. It runs in a temporary folder, gets no file system or terminal from Tiksara, and of the permissions it asks for, only reading and searching files inside that folder are granted; what it does without asking is up to the agent |
 | `mode` | Optional, ACP only: the id of one of the agent's session modes to switch to before the run. A mode the agent does not offer fails the run with the ones it does. Without it, the agent is switched to its mode named read-only, plan or ask when it has one |
 | `kind: "endpoint"` | Any OpenAI-compatible Chat Completions API: Mastra Gateway, OpenRouter, OpenAI, Ollama or LM Studio. `baseUrl` is the part before `/chat/completions`; the model needs image input and structured output |
 | `apiKeyEnv` | The environment variable holding the key, sent as a Bearer token. An agent or transcriber whose variable is empty is not offered. Leave it out for a local server |
 | `voice.transcriber` | An OpenAI-compatible `/audio/transcriptions` API. Each sentence is sent as one short clip; the audio is never written to disk |
-| `voice.apply` | Off by default. On, the page can start edit mode: `retouche apply` runs the ACP agent you pick in the repo, hands it each card as a prompt, and passes each permission it asks for to the page to answer. Only the dev server's options turn it on, never the page. Once it is on, any script running in the page, the app's or an extension's, can start that agent and answer its permissions, so it can drive edits to the repo |
+| `voice.apply` | Off by default. On, the page can start edit mode: `tiksara apply` runs the ACP agent you pick in the repo, hands it each card as a prompt, and passes each permission it asks for to the page to answer. Only the dev server's options turn it on, never the page. Once it is on, any script running in the page, the app's or an extension's, can start that agent and answer its permissions, so it can drive edits to the repo |
 
-Invalid voice options stop the dev server at startup with every issue listed under Vite. Under Next.js and Bun, the route builds on its first request, which answers with them, and the overlay shows them.
+Invalid voice options stop the dev server at startup with every issue listed.
 
 ## How a session works
 
@@ -170,7 +167,7 @@ Recognition is primed with the page's own words, up to 60 short headings, button
 
 ### Pointing and screenshots
 
-While you talk, Retouche notes each element the pointer rests on for 350 ms and each click, with its component, call site, text and box. It captures the viewport with snapdom, without the overlay, when you start a sentence or click on a screen that changed since the last capture.
+While you talk, Tiksara notes each element the pointer rests on for 350 ms and each click, with its component, call site, text and box. It captures the viewport with snapdom, without the overlay, when you start a sentence or click on a screen that changed since the last capture.
 
 Each sentence is linked to what you pointed at from 2 s before it to 1 s after it, and each of its words to what you pointed at or clicked while you said it, so "this should be removed" in the middle of a long sentence goes to the element under the pointer then. Browser and on-device recognition time each word as it is heard, a Mistral stream as it arrives and a Groq key from its word timestamps. An OpenAI or configured key, and sessions recorded before word timing, spread the words over the sentence. The agent reads each sentence with the elements marked at the words said while pointing at them.
 
@@ -178,13 +175,13 @@ Each sentence is linked to what you pointed at from 2 s before it to 1 s after i
 
 The dev route keeps the session, its transcript and screenshots in your user data folder, never in the project:
 
-| System  | Folder                                                   |
-| ------- | -------------------------------------------------------- |
-| macOS   | `~/Library/Application Support/retouche/`                |
-| Linux   | `$XDG_DATA_HOME/retouche/` or `~/.local/share/retouche/` |
-| Windows | `%LOCALAPPDATA%\retouche\`                               |
+| System  | Folder                                                 |
+| ------- | ------------------------------------------------------ |
+| macOS   | `~/Library/Application Support/tiksara/`               |
+| Linux   | `$XDG_DATA_HOME/tiksara/` or `~/.local/share/tiksara/` |
+| Windows | `%LOCALAPPDATA%\tiksara\`                              |
 
-There is one folder per project (its folder name and a short hash of its path) and one per session inside it, readable by you only. `XDG_DATA_HOME`, when set to an absolute path, wins on every system. Sessions are kept until you delete them from Sessions; sessions saved by earlier versions in `node_modules/.cache/retouche/voice/` are not moved.
+There is one folder per project (its folder name and a short hash of its path) and one per session inside it, readable by you only. `XDG_DATA_HOME`, when set to an absolute path, wins on every system. Sessions are kept until you delete them from Sessions; sessions saved by earlier versions in `node_modules/.cache/tiksara/voice/` are not moved.
 
 ### The agent run
 
@@ -197,13 +194,13 @@ The dev route runs the agent itself, in the background, on your existing login a
 
 Of the permissions an ACP agent asks for, only reading and searching files inside its temporary folder are granted; what it does without asking is up to the agent. Each run uses the model and effort shown under Written by: the model first, then an effort that model offers. Left alone, Claude Code runs Sonnet at low effort, and Codex and Mastra Code their default model at low effort, whether through their CLI or their ACP adapter; an agent that can't list its models runs on these too.
 
-It looks for each CLI on `PATH`, in `~/.local/bin` and the usual install folders; `RETOUCHE_CLAUDE_PATH`, `RETOUCHE_CODEX_PATH`, `RETOUCHE_MASTRACODE_PATH` and `RETOUCHE_OMP_PATH` point it at one elsewhere, and keep Claude Code and Codex on their CLI. An ACP agent is started for each run in a temporary folder and stopped after it; an endpoint gets the session and its screenshots in one Chat Completions request. Page text and speech reach the agent marked as untrusted.
+It looks for each CLI on `PATH`, in `~/.local/bin` and the usual install folders; `TIKSARA_CLAUDE_PATH`, `TIKSARA_CODEX_PATH`, `TIKSARA_MASTRACODE_PATH` and `TIKSARA_OMP_PATH` point it at one elsewhere, and keep Claude Code and Codex on their CLI. An ACP agent is started for each run in a temporary folder and stopped after it; an endpoint gets the session and its screenshots in one Chat Completions request. Page text and speech reach the agent marked as untrusted.
 
-Retouche finds registry agents by their command on `PATH`; an npm one counts only when that command belongs to its package. It never downloads, installs or runs an agent you haven't installed. The registry itself is read from `cdn.agentclientprotocol.com` in the background, at most once a day, and kept in your data folder; nothing is sent with it. `RETOUCHE_ACP_REGISTRY` points it at another URL, read on the next start without waiting for the day to pass, or `off` turns it off.
+Tiksara finds registry agents by their command on `PATH`; an npm one counts only when that command belongs to its package. It never downloads, installs or runs an agent you haven't installed. The registry itself is read from `cdn.agentclientprotocol.com` in the background, at most once a day, and kept in your data folder; nothing is sent with it. `TIKSARA_ACP_REGISTRY` points it at another URL, read on the next start without waiting for the day to pass, or `off` turns it off.
 
 Each run rewrites the whole list, keeps the ids of the cards it keeps, and leaves out the ones you dismissed. Write while I talk runs the agent 1.5 s after each new sentence, one run at a time.
 
-Edit mode is the one run that edits. The dev route starts `retouche apply` in the background, which runs the agent picked under Edited by in the project's root, in the agent's own mode, with its own tools. Each card reaches it as one turn: the card and what you said, with the screenshots it names attached when the agent takes images. The agent reports each card through `report_feedback`, the one MCP server Retouche gives it; a turn that ends without a report leaves its card skipped, noted "ended without a report". Every permission it asks for goes to the page. One edit mode runs per project, and what it does is kept in the project's data folder, which is how a reloaded page picks it up.
+Edit mode is the one run that edits. The dev route starts `tiksara apply` in the background, which runs the agent picked under Edited by in the project's root, in the agent's own mode, with its own tools. Each card reaches it as one turn: the card and what you said, with the screenshots it names attached when the agent takes images. The agent reports each card through `report_feedback`, the one MCP server Tiksara gives it; a turn that ends without a report leaves its card skipped, noted "ended without a report". Every permission it asks for goes to the page. One edit mode runs per project, and what it does is kept in the project's data folder, which is how a reloaded page picks it up.
 
 Copying a card saves the annotated screenshot it shows in the session's folder, one file per card and moment, so a path you copied keeps showing that moment after a run points the card elsewhere. When the figure can't be drawn or saved, the copy names the plain screenshot, and a card that points at nothing names none.
 
