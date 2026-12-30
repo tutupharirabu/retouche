@@ -18,24 +18,13 @@ Vue 3.5 or later 3.x with Vite, or Nuxt on its default Vite builder. Tiksara was
 
 ## Install
 
-Tiksara is not on npm yet. Build it from a clone with [Bun 1.4.4](https://bun.sh/):
-
 ```bash
-git clone https://github.com/tutupharirabu/tiksara.git
-cd tiksara
-bun install
-bun run pack
-```
-
-Then, in your app:
-
-```bash
-npm install -D /path/to/tiksara/packages/tiksara/tiksara.tgz
+npm install -D tiksara
 ```
 
 The overlay draws itself with the Vue your app already has, in an app of its own. It doesn't reach your production build when you mount it as shown below.
 
-To have a coding agent do the setup, run `bun run --silent prompt` in the clone and paste what it prints into your agent.
+To have a coding agent do the setup, run `npx tiksara@latest prompt` and paste what it prints into your agent.
 
 ## Setup
 
