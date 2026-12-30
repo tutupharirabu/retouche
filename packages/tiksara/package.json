@@ -1,6 +1,6 @@
 {
   "name": "tiksara",
-  "version": "0.1.11",
+  "version": "0.1.1",
   "description": "Dots on every element whose call site overrides your design system's typography, in Vue 3 and Nuxt apps. Based on Retouche by Damien Schneider.",
   "keywords": [
     "design-system",

@@ -16,7 +16,7 @@
     },
     "packages/tiksara": {
       "name": "tiksara",
-      "version": "0.1.11",
+      "version": "0.1.1",
       "bin": {
         "tiksara": "dist/cli.js",
       },
