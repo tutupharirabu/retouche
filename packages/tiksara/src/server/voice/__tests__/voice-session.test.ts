@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
   type ListedAgent,
@@ -13,7 +13,7 @@ import {
   type VoiceSession,
 } from "../../../protocol";
 import { createRouteHandler, type RouteHandler } from "../../handler";
-import { removeFolder } from "./platform";
+import { PROCESS_WAIT, removeFolder } from "./platform";
 import {
   claudeReply,
   createSession,
@@ -301,8 +301,13 @@ async function agentsListed(
       ...extraEnv,
     }
   );
-  const response = await withAgents(routeRequest(VOICE_STATUS));
-  return statusSchema.parse(await response.json()).agents;
+  // The first answer leaves out a check that is still running; a later one has it.
+  return await vi.waitFor(async () => {
+    const response = await withAgents(routeRequest(VOICE_STATUS));
+    const { agents, isListing } = statusSchema.parse(await response.json());
+    expect(isListing).toBeFalsy();
+    return agents;
+  }, PROCESS_WAIT);
 }
 
 describe("coding agents found on this machine", () => {

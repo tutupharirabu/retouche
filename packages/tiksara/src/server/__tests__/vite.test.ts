@@ -301,6 +301,10 @@ describe("the app's own secrets under Vite", () => {
       server: { middlewareMode: true },
     });
     await answerFrom({ path: VOICE_STATUS, target });
+    // The answer doesn't wait for a slow agent, so it may come before the agent runs.
+    await vi.waitFor(() => {
+      expect(fake.calls()).not.toHaveLength(0);
+    }, PROCESS_WAIT);
     await target.close();
     vi.unstubAllEnvs();
     const [call] = fake.calls();
