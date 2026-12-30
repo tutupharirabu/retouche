@@ -47,3 +47,27 @@ jobs:
         with:
           name: tarball
       - run: npm publish ./tiksara.tgz
+
+  # The same files under the account's scope, the only names GitHub Packages takes.
+  github-packages:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: tarball
+      - run: tar -xzf tiksara.tgz
+      - working-directory: package
+        run: |
+          npm pkg set name=@tutupharirabu/tiksara
+          npm publish --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
