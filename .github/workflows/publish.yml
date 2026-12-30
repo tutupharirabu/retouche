@@ -1,0 +1,49 @@
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check that the tag names the package's version
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version packages/tiksara/package.json)"
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run pack
+      - run: bun run check:package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tarball
+          path: packages/tiksara/tiksara.tgz
+          if-no-files-found: error
+
+  # Apart from the job above, so no dependency or test runs where npm accepts a publish.
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: tarball
+      - run: npm publish ./tiksara.tgz
