@@ -30,7 +30,7 @@ npm keeps the tarball it installed. After another `bun run pack`, delete `node_m
 | `bun run dev` | Build the package, then rebuild it on every change |
 | `bun run build` | Build `packages/tiksara/dist` |
 | `bun run pack` | Build and pack `packages/tiksara/tiksara.tgz` |
-| `bun run check:package` | Install that tarball in an app outside the workspace with the oldest Vue and Vite it accepts, import every entry in Node, run the CLI, and compare the bundled code with `licenses/THIRD-PARTY-NOTICES.md` |
+| `bun run check:package` | Install that tarball in an app outside the workspace with the oldest Vue and Vite it accepts, import every entry in Node, run the CLI, and compare the bundled code with `THIRD-PARTY-NOTICES.md` |
 | `bun run prompt` | Pack, then print the setup prompt installing that tarball |
 | `bun run test` | Run the package's Vitest suite in jsdom |
 | `bun run typecheck` | Type-check the root config files and every workspace |

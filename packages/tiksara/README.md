@@ -136,6 +136,7 @@ What it can't do yet is in [Limits](https://github.com/tutupharirabu/tiksara/blo
 | [Voice sessions](https://github.com/tutupharirabu/tiksara/blob/main/docs/voice.md) | Record feedback by voice, have an agent apply it as you talk, and set up writers and speech-to-text |
 | [Configuration](https://github.com/tutupharirabu/tiksara/blob/main/docs/configuration.md) | Look up every config field, dev server option and security header |
 | [How it works](https://github.com/tutupharirabu/tiksara/blob/main/docs/how-it-works.md) | See how overrides are detected and measured in Vue, and the limits |
+| [Third-party notices](https://github.com/tutupharirabu/tiksara/blob/main/packages/tiksara/THIRD-PARTY-NOTICES.md) | See the licenses of the libraries, icons and font the package bundles |
 
 ## Contributing
 

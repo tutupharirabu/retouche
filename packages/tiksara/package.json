@@ -27,9 +27,9 @@
   },
   "files": [
     "dist",
-    "licenses",
     "templates",
-    "PROMPT.md"
+    "PROMPT.md",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "type": "module",
   "exports": {
