@@ -1,11 +1,5 @@
 // @vitest-environment node
-import {
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,6 +14,7 @@ import {
 } from "vitest";
 import { z } from "zod";
 
+import { PROCESS_WAIT, removeFolder } from "../../../__tests__/platform";
 import {
   AGENT_TIMEOUT_MS,
   type AgentImage,
@@ -47,7 +42,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 const contentSchema = z.array(
@@ -310,7 +305,7 @@ describe("an ACP agent stopped by Tiksara", () => {
     );
     await vi.waitFor(() => {
       expect(sent(agent, "session/prompt")).toHaveLength(1);
-    });
+    }, PROCESS_WAIT);
 
     controller.abort();
 
@@ -329,7 +324,7 @@ describe("an ACP agent stopped by Tiksara", () => {
     const running = createAcpBackend(agent.config).run(callFor());
     await vi.waitFor(() => {
       expect(sent(agent, "session/prompt")).toHaveLength(1);
-    });
+    }, PROCESS_WAIT);
 
     await vi.advanceTimersByTimeAsync(AGENT_TIMEOUT_MS);
 
@@ -370,7 +365,7 @@ describe("an ACP agent whose own child outlives it", () => {
     })();
     await vi.waitFor(() => {
       expect(sent(agent, "session/prompt")).toHaveLength(1);
-    });
+    }, PROCESS_WAIT);
 
     controller.abort();
 
@@ -379,7 +374,7 @@ describe("an ACP agent whose own child outlives it", () => {
       expect(replies).toStrictEqual([
         { error: CANCELLED, ok: false, usage: null },
       ]);
-    });
+    }, PROCESS_WAIT);
     await running;
     expect(agent.running()).toBeFalsy();
   });

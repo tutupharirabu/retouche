@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -29,7 +28,7 @@ import {
   formOf,
   startEndpoint,
 } from "./endpoint-fixture";
-import { IS_WINDOWS } from "./platform";
+import { IS_WINDOWS, removeFolder } from "./platform";
 import {
   errorFrom,
   routeRequest,
@@ -55,7 +54,7 @@ afterAll(async () => {
       await endpoint.close();
     })
   );
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 async function providersAnswering(

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { IS_WINDOWS } from "../../../__tests__/platform";
+import { IS_WINDOWS, removeFolder } from "../../../__tests__/platform";
 import { detectLaunch } from "../registry-detection";
 import { createRegistrySource, type RegistryEntry } from "../registry-source";
 
@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function pnpmInstalled(packageName: string): string {

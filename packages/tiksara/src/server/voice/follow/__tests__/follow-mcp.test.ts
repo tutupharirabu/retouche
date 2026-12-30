@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -11,6 +11,7 @@ import { z } from "zod";
 import { voiceFollowSchema } from "../../../../voice/follow-cards";
 import { FOLLOW_PROMPT, FOLLOW_TOOL } from "../../../../voice/follow-prompt";
 import { createRouteHandler } from "../../../handler";
+import { removeFolder } from "../../__tests__/platform";
 import { routeRequest } from "../../__tests__/voice-fixture";
 import { projectId } from "../../user-folders";
 import { serveMcp } from "../follow-mcp";
@@ -20,7 +21,7 @@ const sandbox = mkdtempSync(join(tmpdir(), "tiksara-follow-mcp-"));
 const env = { XDG_DATA_HOME: join(sandbox, "data") };
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 const responseSchema = z.object({

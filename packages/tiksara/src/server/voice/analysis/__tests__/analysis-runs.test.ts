@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -14,6 +14,7 @@ import {
   type VoiceSession,
 } from "../../../../protocol";
 import type { RouteHandler } from "../../../handler";
+import { removeFolder } from "../../__tests__/platform";
 import {
   type AgentHandler,
   agentHandler,
@@ -32,7 +33,7 @@ import { analysisResponse } from "../analysis-stream";
 const sandbox = mkdtempSync(join(tmpdir(), "tiksara-analysis-runs-"));
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 const LATER = {

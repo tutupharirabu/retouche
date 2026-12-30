@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { z } from "zod";
 
 import { type RouteStatus, statusSchema } from "../../../../../protocol";
 import { createRouteHandler, type RouteHandler } from "../../../../handler";
-import { writeNodeCommand } from "../../../__tests__/platform";
+import { removeFolder, writeNodeCommand } from "../../../__tests__/platform";
 import {
   routeRequest,
   sandboxEnv,
@@ -25,7 +25,7 @@ const SOON_MS = 2500;
 const LATER = { timeout: 15_000 };
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 const HANGS = "setTimeout(() => {}, 30_000);";

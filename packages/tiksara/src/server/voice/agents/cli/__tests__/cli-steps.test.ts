@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
 import type { VoiceRunStep } from "../../../../../voice/analysis-wire";
+import { removeFolder } from "../../../__tests__/platform";
 import type { AgentCli } from "../agent-cli";
 import { claudeCli } from "../claude-cli";
 import { codexCli } from "../codex-cli";
@@ -136,7 +137,7 @@ const MASTRA_EVENTS = [
 ];
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function stepsOf(cli: AgentCli, values: unknown[]): VoiceRunStep[] {

@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { appEnvs } from "../options";
+import { removeFolder } from "../voice/__tests__/platform";
 
 let project: string;
 
@@ -14,7 +15,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  rmSync(project, { force: true, recursive: true });
+  removeFolder(project);
 });
 
 describe("the environment the route and its agents run in", () => {

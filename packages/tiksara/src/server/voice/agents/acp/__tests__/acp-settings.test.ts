@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { ENDPOINTS, statusSchema } from "../../../../../protocol";
 import { agentSettingsSchema } from "../../../../../voice/analysis-wire";
 import { createRouteHandler, type RouteHandler } from "../../../../handler";
+import { removeFolder } from "../../../__tests__/platform";
 import {
   routeRequest,
   sandboxEnv,
@@ -20,7 +21,7 @@ import { type FakeFlag, fakeAcpAgent } from "./fake-acp-agent";
 const sandbox = mkdtempSync(join(tmpdir(), "tiksara-acp-settings-"));
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function handlerWith(agents: AcpAgentConfig[]): RouteHandler {

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -12,6 +12,7 @@ import {
   voiceSessionSchema,
 } from "../../../../protocol";
 import { createRouteHandler } from "../../../handler";
+import { removeFolder } from "../../__tests__/platform";
 import {
   analyzedSession,
   claudeReply,
@@ -26,7 +27,7 @@ import { buildMaterial } from "../analysis-prompt";
 const sandbox = mkdtempSync(join(tmpdir(), "tiksara-spoken-moments-"));
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 const SAID = [

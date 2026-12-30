@@ -11,7 +11,7 @@ import {
   voiceHistorySchema,
 } from "../../../../protocol";
 import { createRouteHandler, type RouteHandler } from "../../../handler";
-import { IS_WINDOWS } from "../../__tests__/platform";
+import { IS_WINDOWS, removeFolder } from "../../__tests__/platform";
 import {
   createSession,
   dataUrl,
@@ -26,7 +26,7 @@ const env = sandboxEnv(sandbox);
 const dataFolder = join(env.XDG_DATA_HOME, "tiksara");
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function projectHandler(name: string): RouteHandler {

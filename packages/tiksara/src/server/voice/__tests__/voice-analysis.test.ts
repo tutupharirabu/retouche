@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -12,6 +12,7 @@ import {
   type VoiceSession,
 } from "../../../protocol";
 import type { RouteHandler } from "../../handler";
+import { removeFolder } from "./platform";
 import {
   type AgentHandler,
   agentHandler,
@@ -34,7 +35,7 @@ import {
 const sandbox = mkdtempSync(join(tmpdir(), "tiksara-voice-analysis-"));
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function handlerWith(agent: BuiltInAgentId, reply: FakeReply): AgentHandler {

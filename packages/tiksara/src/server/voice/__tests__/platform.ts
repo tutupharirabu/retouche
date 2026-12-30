@@ -1,7 +1,20 @@
-import { symlinkSync, writeFileSync } from "node:fs";
+import { rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
 
 export const IS_WINDOWS = process.platform === "win32";
+
+/** How long `vi.waitFor` gives a real process: a busy Windows runner starts and stops one slowly. */
+export const PROCESS_WAIT = { timeout: 5000 };
+
+/** Removes a test's folder. Windows locks the one a process runs in until that process has exited. */
+export function removeFolder(path: string): void {
+  rmSync(path, {
+    force: true,
+    maxRetries: 5,
+    recursive: true,
+    retryDelay: 100,
+  });
+}
 
 function writeBatch(path: string, script: string): string {
   const batch = `${path}.cmd`;

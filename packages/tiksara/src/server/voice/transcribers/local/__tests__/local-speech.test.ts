@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -22,7 +22,11 @@ import {
   voiceTranscribersSchema,
 } from "../../../../../voice/transcription-wire";
 import { createRouteHandler, type RouteHandler } from "../../../../handler";
-import { IS_WINDOWS } from "../../../__tests__/platform";
+import {
+  IS_WINDOWS,
+  PROCESS_WAIT,
+  removeFolder,
+} from "../../../__tests__/platform";
 import {
   errorFrom,
   routeRequest,
@@ -62,13 +66,7 @@ afterEach(async () => {
 });
 
 afterAll(() => {
-  // Windows locks the folder a model's process runs in until that process has exited.
-  rmSync(sandbox, {
-    force: true,
-    maxRetries: 5,
-    recursive: true,
-    retryDelay: 100,
-  });
+  removeFolder(sandbox);
 });
 
 const localListing = z.array(
@@ -182,7 +180,7 @@ describe("hearing speech with the small local model", () => {
         await streamCall({ action: "append", audio: "", stream })
       );
       expect(live.text).toBe("the pricing");
-    });
+    }, PROCESS_WAIT);
     const done = await heardFrom(
       await streamCall({
         action: "end",
@@ -213,7 +211,7 @@ describe("hearing speech with the small local model", () => {
 
     await vi.waitFor(() => {
       expect(() => process.kill(pid, 0)).toThrow("ESRCH");
-    });
+    }, PROCESS_WAIT);
     expect(existsSync(join(models, "nemotron-3.5-160ms"))).toBeFalsy();
   });
 });
@@ -230,7 +228,7 @@ describe("warming a local model", () => {
     const warmed = await handler(
       routeRequest("/voice/model", { action: "warm", model: "local-small" })
     );
-    const started = await vi.waitFor(pidOf);
+    const started = await vi.waitFor(pidOf, PROCESS_WAIT);
     await heardFrom(await streamCall(opening("local-small", spokenPcm("hi"))));
 
     expect(warmed.status).toBe(200);
@@ -243,13 +241,13 @@ describe("warming a local model", () => {
     await handler(
       routeRequest("/voice/model", { action: "warm", model: "local-small" })
     );
-    const pid = await vi.waitFor(pidOf);
+    const pid = await vi.waitFor(pidOf, PROCESS_WAIT);
     vi.advanceTimersByTime(5 * 60_000);
     vi.useRealTimers();
 
     await vi.waitFor(() => {
       expect(() => process.kill(pid, 0)).toThrow("ESRCH");
-    });
+    }, PROCESS_WAIT);
   });
 
   it("keeps hearing past five minutes when it was warmed again while it started", async () => {
