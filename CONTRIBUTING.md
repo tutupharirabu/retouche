@@ -59,6 +59,17 @@ git switch -c feature/<name>
 
 To release, open `release/<version>` from `development`, set the version in `packages/tiksara/package.json`, and open a pull request to `main`. Once it is merged, tag the merge commit `v<version>`, then open a pull request from the release branch to `development`. A hotfix ends the same way.
 
+Then publish from a clean checkout of the tag, so npm gets what the tag holds:
+
+```bash
+bun install --frozen-lockfile
+bun run pack
+bun run check:package
+npm publish packages/tiksara/tiksara.tgz
+```
+
+Attach the same tarball to the GitHub release.
+
 ## Pull requests
 
 Open pull requests against `development`; only `release/*` and `hotfix/*` branches go to `main`. Merge them with a merge commit, so `main` and `development` keep a shared history.
@@ -67,7 +78,7 @@ Open pull requests against `development`; only `release/*` and `hotfix/*` branch
 
 CI runs `bun run check:package` on Node 20.9, the oldest version the package supports. It does not run the examples.
 
-Nothing is published to npm yet. Never commit an npm token or a repository `.npmrc`.
+Never commit an npm token or a repository `.npmrc`.
 
 ## Repository layout
 

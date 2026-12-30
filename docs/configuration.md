@@ -41,7 +41,7 @@ An editor or a host entry the route can't read stops the dev server at startup. 
 
 With the dev server in a container or on a remote host, the browser is on another machine even at `localhost`: dots and notes still work, but the code view and voice sessions need the dev server on the machine you browse from. Forwarding the dev server's port is not enough, since the page pairs through a second port on `127.0.0.1` that changes with each start.
 
-The route asks npm which release of `tiksara` is the latest at most once an hour, so the panel can offer the update. While the package isn't on npm, or when npm can't be reached, the panel shows only the version it runs.
+The route asks npm which release of `tiksara` is the latest at most once an hour, so the panel can offer the update. When npm can't be reached, the panel shows only the version it runs.
 
 After upgrading Tiksara, restart the dev server: until it runs the new version, the overlay says so instead of reading code or saving voice sessions.
 
