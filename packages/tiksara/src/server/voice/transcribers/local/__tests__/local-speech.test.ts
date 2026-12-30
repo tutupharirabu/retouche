@@ -62,7 +62,13 @@ afterEach(async () => {
 });
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  // Windows locks the folder a model's process runs in until that process has exited.
+  rmSync(sandbox, {
+    force: true,
+    maxRetries: 5,
+    recursive: true,
+    retryDelay: 100,
+  });
 });
 
 const localListing = z.array(
