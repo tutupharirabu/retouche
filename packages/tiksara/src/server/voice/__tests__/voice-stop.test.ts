@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,7 +8,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { createRouteHandler } from "../../handler";
 import { KILL_GRACE_MS } from "../agents/agent-process";
 import { isAlive } from "../user-folders";
-import { writeNodeCommand } from "./platform";
+import { removeFolder, writeNodeCommand } from "./platform";
 import {
   analyzedSession,
   recordedSession,
@@ -28,7 +28,7 @@ afterAll(() => {
   if (isAlive(pid)) {
     process.kill(pid);
   }
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function writeStubbornAgent(): string {

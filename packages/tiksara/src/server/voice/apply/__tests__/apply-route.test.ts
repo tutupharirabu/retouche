@@ -4,7 +4,6 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { appendFile } from "node:fs/promises";
@@ -20,6 +19,7 @@ import {
   applyStatusSchema,
 } from "../../../../voice/apply/apply-wire";
 import { createRouteHandler } from "../../../handler";
+import { removeFolder } from "../../__tests__/platform";
 import {
   errorFrom,
   routeRequest,
@@ -37,7 +37,7 @@ const folder = join(
 );
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function post(body: ApplyRequest): Request {

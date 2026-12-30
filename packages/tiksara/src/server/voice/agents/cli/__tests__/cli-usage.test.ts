@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
+import { removeFolder } from "../../../__tests__/platform";
 import { claudeCli } from "../claude-cli";
 import { codexCli } from "../codex-cli";
 import { mastracodeCli } from "../mastracode-cli";
@@ -13,7 +14,7 @@ import { FEEDBACK, runCli } from "./cli-fixture";
 const sandbox = mkdtempSync(join(tmpdir(), "tiksara-cli-usage-"));
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 interface ClaudeUsage {

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import type { AgentChoices } from "../../../../../protocol";
 import type { AgentSettings } from "../../../../../voice/analysis-wire";
-import { writeNodeCommand } from "../../../__tests__/platform";
+import { removeFolder, writeNodeCommand } from "../../../__tests__/platform";
 import type { AgentCli } from "../agent-cli";
 import { claudeCli } from "../claude-cli";
 import { codexCli } from "../codex-cli";
@@ -18,7 +18,7 @@ import { optionValues, runCli } from "./cli-fixture";
 const sandbox = mkdtempSync(join(tmpdir(), "tiksara-cli-choices-"));
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function catalogCommand(stdout: string): string {

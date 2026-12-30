@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { rmSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -14,6 +13,7 @@ import {
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { REPORT_TOOL } from "../../../../voice/follow-prompt";
+import { removeFolder } from "../../__tests__/platform";
 import {
   SESSION_ID,
   writeSession,
@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 const PERMISSION_OPTIONS: PermissionOption[] = [

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { IncomingMessage, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +15,7 @@ import {
   unpairedBodySchema,
 } from "../../protocol";
 import { createRouteHandler } from "../handler";
+import { removeFolder } from "../voice/__tests__/platform";
 import { APP_ORIGIN, pairFrom, pairPort } from "./route-pairing";
 
 const sandbox = mkdtempSync(join(tmpdir(), "tiksara-pairing-"));
@@ -26,7 +27,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function forgedRequest(path: string, token: string): Request {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,6 +15,7 @@ import {
 } from "../../protocol";
 import { createRouteHandler } from "../handler";
 import type { RouteEnv, ServerOptions } from "../options";
+import { removeFolder } from "../voice/__tests__/platform";
 import { PAIR_TOKEN } from "./route-pairing";
 
 const ORIGIN = "http://localhost:3000";
@@ -42,7 +43,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 describe("request guard", () => {

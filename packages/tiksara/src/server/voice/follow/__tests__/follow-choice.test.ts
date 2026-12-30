@@ -5,7 +5,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +12,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { IS_WINDOWS } from "../../__tests__/platform";
+import { IS_WINDOWS, removeFolder } from "../../__tests__/platform";
 import { sandboxEnv } from "../../__tests__/voice-fixture";
 import { readFollow, writeFollowMode } from "../follow-files";
 import { followNext, IDLE_LIMIT_MS } from "../follow-next";
@@ -36,7 +35,7 @@ const QUIET = {
 };
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 async function follow(

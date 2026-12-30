@@ -6,7 +6,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,13 +19,14 @@ import {
   type VoiceModelLine,
   voiceModelLineSchema,
 } from "../../../../../voice/transcription-wire";
+import { removeFolder } from "../../../__tests__/platform";
 import type { LocalTier, ModelPart } from "../local-catalog";
 import { ModelDownloads } from "../model-downloads";
 
 const sandbox = mkdtempSync(join(tmpdir(), "tiksara-model-downloads-"));
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function sha256(bytes: Buffer): string {

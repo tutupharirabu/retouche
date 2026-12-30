@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
+import { removeFolder } from "../../../__tests__/platform";
 import type { BackendCall } from "../../agent-backend";
 import { createAcpBackend } from "../acp-backend";
 import { type FakeFlag, fakeAcpAgent } from "./fake-acp-agent";
@@ -13,7 +14,7 @@ const sandbox = mkdtempSync(join(tmpdir(), "tiksara-acp-usage-"));
 const FEEDBACK = { items: [{ detail: "Make the title bigger.", id: null }] };
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function callFor(): BackendCall {

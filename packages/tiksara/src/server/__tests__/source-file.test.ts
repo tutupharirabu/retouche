@@ -3,7 +3,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -17,6 +16,7 @@ import {
   resolveProjectRoots,
 } from "../source/project-roots";
 import { normalizeSourceFileName, readSourceFile } from "../source/source-file";
+import { removeFolder } from "../voice/__tests__/platform";
 
 const PAGE_SOURCE = [
   "export default function Page() {",
@@ -56,7 +56,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 describe(resolveProjectRoots, () => {

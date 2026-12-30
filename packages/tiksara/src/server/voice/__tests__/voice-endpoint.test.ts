@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,6 +15,7 @@ import {
   type FakeEndpoint,
   startEndpoint,
 } from "./endpoint-fixture";
+import { removeFolder } from "./platform";
 import {
   analyzedSession,
   feedbackItem,
@@ -36,7 +37,7 @@ afterAll(async () => {
       await endpoint.close();
     })
   );
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 const chatRequestSchema = z.object({

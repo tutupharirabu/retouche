@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
+import { removeFolder } from "../../../__tests__/platform";
 import type { BackendReply } from "../../agent-backend";
 import { codexCli } from "../codex-cli";
 import { mastracodeCli } from "../mastracode-cli";
@@ -14,7 +15,7 @@ const sandbox = mkdtempSync(join(tmpdir(), "tiksara-cli-"));
 const ANSWERED: BackendReply = { ok: true, output: FEEDBACK, usage: null };
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 async function run(cliRun: CliRun) {

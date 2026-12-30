@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,6 +13,7 @@ import {
   type VoiceSession,
 } from "../../../protocol";
 import { createRouteHandler, type RouteHandler } from "../../handler";
+import { removeFolder } from "./platform";
 import {
   claudeReply,
   createSession,
@@ -30,7 +31,7 @@ const env = sandboxEnv(sandbox);
 const handler = createRouteHandler({ root: sandbox }, env);
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function passage(id: string, startMs: number, text = "bigger"): VoicePassage {
