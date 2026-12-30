@@ -7,6 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { describe, expect, it, vi } from "vitest";
 
+import { PROCESS_WAIT } from "../../../__tests__/platform";
 import { EngineProcess, watched } from "../engines/engine-process";
 
 const DEAF = `
@@ -39,14 +40,17 @@ describe("a model server under watch", () => {
       env: { ...server.env, PATH: process.env.PATH ?? "" },
       stdio: ["pipe", "ignore", "ignore"],
     });
-    const pid = await vi.waitFor(() => Number(readFileSync(pidFile, "utf-8")));
+    const pid = await vi.waitFor(
+      () => Number(readFileSync(pidFile, "utf-8")),
+      PROCESS_WAIT
+    );
     const wasRunning = isRunning(pid);
 
     watcher.stdin.end();
     await once(watcher, "exit");
     await vi.waitFor(() => {
       expect(isRunning(pid)).toBeFalsy();
-    });
+    }, PROCESS_WAIT);
 
     expect(wasRunning).toBeTruthy();
   });

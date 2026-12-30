@@ -4,7 +4,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -15,7 +14,11 @@ import { afterAll, describe, expect, it, onTestFinished } from "vitest";
 
 import { statusSchema } from "../../../../../protocol";
 import { createRouteHandler } from "../../../../handler";
-import { IS_WINDOWS, writeNodeCommand } from "../../../__tests__/platform";
+import {
+  IS_WINDOWS,
+  removeFolder,
+  writeNodeCommand,
+} from "../../../__tests__/platform";
 import {
   routeRequest,
   sandboxEnv,
@@ -33,7 +36,7 @@ import { inTempFolder } from "../temp-folder";
 const sandbox = mkdtempSync(join(tmpdir(), "tiksara-launch-"));
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function agentPath(): string {
@@ -219,7 +222,7 @@ describe("the folder of a run", () => {
       let locked = "";
       onTestFinished(() => {
         chmodSync(locked, 0o755);
-        rmSync(join(locked, ".."), { force: true, recursive: true });
+        removeFolder(join(locked, ".."));
       });
 
       const answer = await inTempFolder("tiksara-test-", async (folder) => {

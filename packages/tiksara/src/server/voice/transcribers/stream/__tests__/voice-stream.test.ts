@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -19,6 +19,7 @@ import {
   voiceStreamSchema,
 } from "../../../../../voice/transcription-wire";
 import { createRouteHandler, type RouteHandler } from "../../../../handler";
+import { removeFolder } from "../../../__tests__/platform";
 import {
   errorFrom,
   routeRequest,
@@ -54,7 +55,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function handlerWith(env: Record<string, string> = KEYED): RouteHandler {

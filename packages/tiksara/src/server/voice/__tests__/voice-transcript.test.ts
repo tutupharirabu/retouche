@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,6 +15,7 @@ import {
   formOf,
   startEndpoint,
 } from "./endpoint-fixture";
+import { removeFolder } from "./platform";
 import {
   errorFrom,
   routeRequest,
@@ -33,7 +34,7 @@ afterAll(async () => {
       await endpoint.close();
     })
   );
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 const AUDIO = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4]);

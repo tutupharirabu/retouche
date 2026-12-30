@@ -6,6 +6,10 @@ A dev overlay for Vue 3 apps, Nuxt included. It puts a dot on every element whos
 
 It also takes notes for your coding agent, and turns what you say while pointing at the page into feedback cards.
 
+```bash
+npm install -D tiksara
+```
+
 Setup for Vite and Nuxt, configuration and docs are on [GitHub](https://github.com/tutupharirabu/tiksara#readme).
 
 ## License

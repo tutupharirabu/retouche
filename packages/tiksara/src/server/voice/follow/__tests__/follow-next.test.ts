@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +15,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { voiceSessionSchema } from "../../../../protocol";
 import { voiceFollowSchema } from "../../../../voice/follow-cards";
 import { createRouteHandler } from "../../../handler";
+import { removeFolder } from "../../__tests__/platform";
 import { routeRequest, sandboxEnv } from "../../__tests__/voice-fixture";
 import { projectId } from "../../user-folders";
 import type { FollowReport } from "../follow-feed";
@@ -36,7 +36,7 @@ const PRICE = card("f-1", "Make the price bigger", "p-1");
 const SAID = [passage("p-1", 0)];
 
 afterAll(() => {
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 async function follow(

@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import {
   createServer as createHttpServer,
   IncomingMessage,
@@ -19,6 +19,7 @@ import { z } from "zod";
 import { REQUEST_HEADER, ROUTE_BASE, statusSchema } from "../../protocol";
 import { tiksara } from "../adapters/vite";
 import { machineAddresses } from "../guard/request-guard";
+import { PROCESS_WAIT, removeFolder } from "../voice/__tests__/platform";
 import { VOICE_STATUS, writeFakeAgent } from "../voice/__tests__/voice-fixture";
 import { PAIR_TOKEN } from "./route-pairing";
 
@@ -48,7 +49,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await server.close();
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 interface PluginCall {
@@ -91,7 +92,7 @@ async function answerFrom(call: PluginCall): Promise<PluginAnswer> {
   (call.target ?? server).middlewares(request, response);
   await vi.waitFor(() => {
     expect(end).toHaveBeenCalledWith();
-  });
+  }, PROCESS_WAIT);
   return {
     body: Buffer.concat(chunks).toString("utf-8"),
     status: response.statusCode,
@@ -266,7 +267,7 @@ describe("keys kept in the project's env files", () => {
     const { body } = await answerFrom({ path: VOICE_STATUS, target });
     await target.close();
     vi.unstubAllEnvs();
-    rmSync(project, { force: true, recursive: true });
+    removeFolder(project);
 
     expect(statusSchema.parse(JSON.parse(body)).transcribers).toContainEqual(
       expect.objectContaining({ name: "Speech", source: "config" })
@@ -300,10 +301,14 @@ describe("the app's own secrets under Vite", () => {
       server: { middlewareMode: true },
     });
     await answerFrom({ path: VOICE_STATUS, target });
+    // The answer doesn't wait for a slow agent, so it may come before the agent runs.
+    await vi.waitFor(() => {
+      expect(fake.calls()).not.toHaveLength(0);
+    }, PROCESS_WAIT);
     await target.close();
     vi.unstubAllEnvs();
     const [call] = fake.calls();
-    rmSync(project, { force: true, recursive: true });
+    removeFolder(project);
 
     expect(call?.env).toContain("PATH");
     expect(call?.env).not.toContain("DATABASE_URL");

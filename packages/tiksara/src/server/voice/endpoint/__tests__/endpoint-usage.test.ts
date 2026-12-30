@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,6 +10,7 @@ import {
   type FakeEndpoint,
   startEndpoint,
 } from "../../__tests__/endpoint-fixture";
+import { removeFolder } from "../../__tests__/platform";
 import type { BackendReply } from "../../agents/agent-backend";
 import { createEndpointBackend } from "../endpoint-backend";
 
@@ -23,7 +24,7 @@ afterAll(async () => {
       await endpoint.close();
     })
   );
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 type ChatUsage = Record<string, number | Record<string, number>>;

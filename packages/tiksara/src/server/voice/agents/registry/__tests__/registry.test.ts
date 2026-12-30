@@ -1,12 +1,6 @@
 import { once } from "node:events";
 // @vitest-environment node
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -26,6 +20,7 @@ import { createRouteHandler, type RouteHandler } from "../../../../handler";
 import {
   IS_WINDOWS,
   linkNodeCommand,
+  removeFolder,
   writeNodeCommand,
 } from "../../../__tests__/platform";
 import {
@@ -129,7 +124,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   server.close();
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 interface Machine {

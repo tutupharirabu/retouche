@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { editorChoice, pickEditor } from "../editor/system-editor";
+import { removeFolder } from "../voice/__tests__/platform";
 
 const XCODE = "com.apple.dt.Xcode";
 const ZED = "dev.zed.Zed";
@@ -57,7 +58,7 @@ describe.skipIf(process.platform === "win32")(
 
     afterEach(() => {
       vi.unstubAllEnvs();
-      rmSync(bin, { force: true, recursive: true });
+      removeFolder(bin);
     });
 
     it("answers VS Code within about a second, then the real editor once known", async () => {

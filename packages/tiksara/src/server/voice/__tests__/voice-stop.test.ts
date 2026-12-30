@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,7 +8,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { createRouteHandler } from "../../handler";
 import { KILL_GRACE_MS } from "../agents/agent-process";
 import { isAlive } from "../user-folders";
-import { writeNodeCommand } from "./platform";
+import { PROCESS_WAIT, removeFolder, writeNodeCommand } from "./platform";
 import {
   analyzedSession,
   recordedSession,
@@ -28,7 +28,7 @@ afterAll(() => {
   if (isAlive(pid)) {
     process.kill(pid);
   }
-  rmSync(sandbox, { force: true, recursive: true });
+  removeFolder(sandbox);
 });
 
 function writeStubbornAgent(): string {
@@ -69,7 +69,9 @@ describe("stopping a coding agent that ignores the request to stop", () => {
         { signal: controller.signal }
       )
     );
-    await expect.poll(() => existsSync(grandchildPid)).toBeTruthy();
+    await expect
+      .poll(() => existsSync(grandchildPid), PROCESS_WAIT)
+      .toBeTruthy();
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     controller.abort();
     vi.advanceTimersByTime(KILL_GRACE_MS);

@@ -57,7 +57,9 @@ git pull
 git switch -c feature/<name>
 ```
 
-To release, open `release/<version>` from `development`, set the version in `packages/tiksara/package.json`, and open a pull request to `main`. Once it is merged, tag the merge commit `v<version>`, then open a pull request from the release branch to `development`. A hotfix ends the same way.
+To release, open `release/<version>` from `development`, set the version in `packages/tiksara/package.json` and `bun.lock`, and open a pull request to `main`. Once it is merged, tag the merge commit `v<version>`, then open a pull request from the release branch to `development`. A hotfix ends the same way.
+
+Pushing the tag runs [`publish.yml`](.github/workflows/publish.yml), which tests and packs the tagged commit and publishes it to npm, then to GitHub Packages as `@tutupharirabu/tiksara`. npm trusts that workflow by its file name, so there is no token to store, and renaming the file means setting up the trusted publisher again. A version can be published only once: to fix a release, make another.
 
 ## Pull requests
 
@@ -67,7 +69,7 @@ Open pull requests against `development`; only `release/*` and `hotfix/*` branch
 
 CI runs `bun run check:package` on Node 20.9, the oldest version the package supports. It does not run the examples.
 
-Nothing is published to npm yet. Never commit an npm token or a repository `.npmrc`.
+Never commit an npm token or a repository `.npmrc`.
 
 ## Repository layout
 
