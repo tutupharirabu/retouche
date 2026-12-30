@@ -22,11 +22,24 @@ Vue 3.5 or later 3.x with Vite, or Nuxt on its default Vite builder. Tiksara was
 npm install -D tiksara
 ```
 
-Install it from npm: the setup below imports it as `tiksara`. `@tutupharirabu/tiksara` on GitHub Packages is a copy of the same files.
-
 The overlay draws itself with the Vue your app already has, in an app of its own. It doesn't reach your production build when you mount it as shown below.
 
 To have a coding agent do the setup, run `npx tiksara@latest prompt` and paste what it prints into your agent.
+
+### From GitHub Packages
+
+The same files are on GitHub Packages as `@tutupharirabu/tiksara`. That registry asks for a [token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-with-a-personal-access-token) with `read:packages`, even for a public package. In your own `~/.npmrc`:
+
+```ini
+@tutupharirabu:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
+
+Install it under the name the setup imports:
+
+```bash
+npm install -D tiksara@npm:@tutupharirabu/tiksara
+```
 
 ## Setup
 

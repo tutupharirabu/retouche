@@ -97,7 +97,8 @@ Mengubah satu saja menimbulkan bug atau dokumen yang berbohong.
 
 | Dokumen | Isi |
 | --- | --- |
-| `packages/tiksara/README.md` | Halaman untuk calon pengguna: instalasi, setup, fitur, batas. Tampil di npm dan GitHub Packages, dan `README.md` di root adalah symlink ke file ini, jadi semua tautan dan gambar memakai URL penuh |
+| `README.md` | Halaman untuk calon pengguna: instalasi, setup, fitur, batas |
+| `packages/tiksara/README.md` | Isi yang sama untuk halaman paket di npm dan GitHub Packages, ditambah instalasi dari GitHub Packages. Tautan dan gambar memakai URL penuh. Baru tampil setelah versi baru terbit |
 | `docs/overlay.md` | Cara memakai dot, bar, panel, inspector, corner, picker, catatan, keyboard |
 | `docs/configuration.md` | `tiksara.config.ts`, opsi dev server, header keamanan, opsi `mountTiksara` |
 | `docs/voice.md` | Sesi voice, kartu, follow, edit mode, penulis, transcriber, key |
