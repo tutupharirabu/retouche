@@ -81,7 +81,7 @@ Mengubah satu saja menimbulkan bug atau dokumen yang berbohong.
 | Opsi dev server dan env `TIKSARA_*` | `server/options.ts`, `server/adapters/`, `docs/configuration.md` |
 | Opsi `voice` dan key preset | `server/voice/voice-options.ts`, `server/voice/transcribers/transcriber-presets.ts`, `docs/voice.md` |
 | Entry build dan export paket | `packages/tiksara/tsdown.config.ts`, `packages/tiksara/package.json` (`exports`, `bin`, `files`), `scripts/check-package.ts` |
-| Modul/font yang dibundel | `packages/tiksara/licenses/THIRD-PARTY-NOTICES.md`, `bun.lock`, `check:package` |
+| Modul/font yang dibundel | `packages/tiksara/THIRD-PARTY-NOTICES.md`, `bun.lock`, `check:package` |
 | Versi paket | `packages/tiksara/package.json`, branch `release/<versi>`, tag `v<versi>` |
 | Header protokol | `packages/tiksara/src/protocol.ts`, client/server yang memakainya |
 | Batas folder dan nama file | `scripts/check-repo.ts`, `structure.md` |
