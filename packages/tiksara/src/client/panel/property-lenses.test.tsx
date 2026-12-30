@@ -1,14 +1,7 @@
-import "../testing/instrument";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  waitFor,
-  within,
-} from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import Layer from "../layer";
+import { cleanup, fireEvent, render, waitFor, within } from "../testing/dom";
 import {
   config,
   focusedIn,
@@ -31,35 +24,36 @@ afterEach(() => {
 
 describe("lenses wider than the panel", () => {
   it("move sideways under a mouse wheel and leave the wheel to the page once at their end", async () => {
-    render(<Page headline="text-lg" />);
+    render(() => <Page headline="text-lg" />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     const lenses = await within(panel).findByRole("list", { name: /filter/i });
     Object.defineProperties(lenses, {
       clientWidth: { value: 200 },
       scrollWidth: { value: 320 },
     });
-    const reachesPage = (deltaY: number) => fireEvent.wheel(lenses, { deltaY });
+    const reachesPage = async (deltaY: number) =>
+      await fireEvent.wheel(lenses, { deltaY });
 
-    expect(reachesPage(80)).toBeFalsy();
+    await expect(reachesPage(80)).resolves.toBeFalsy();
     expect(lenses.scrollLeft).toBe(80);
-    expect(reachesPage(200)).toBeFalsy();
+    await expect(reachesPage(200)).resolves.toBeFalsy();
     expect(lenses.scrollLeft).toBe(120);
-    expect(reachesPage(80)).toBeTruthy();
+    await expect(reachesPage(80)).resolves.toBeTruthy();
     expect(lenses.scrollLeft).toBe(120);
   });
 });
 
 describe("lenses with nothing overridden", () => {
   it("keep their place, the All lens counting none", async () => {
-    render(
+    render(() => (
       <>
         <Text>Pricing</Text>
         <Layer config={config} />
       </>
-    );
+    ));
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
 
     await waitFor(() => {
       expect(lens(panel, /all/i).getAttribute("aria-pressed")).toBe("true");
@@ -70,21 +64,21 @@ describe("lenses with nothing overridden", () => {
 
 describe("reviewing one property", () => {
   it("narrows the list to the call sites that override it and widens it again, focus staying on the lens", async () => {
-    render(<Page headline="text-lg" />);
+    render(() => <Page headline="text-lg" />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     await within(panel).findByRole("button", { name: /Pricing/ });
 
     const weight = lens(panel, /weight/i);
     weight.focus();
-    fireEvent.click(weight);
+    await fireEvent.click(weight);
 
     expect(weight.getAttribute("aria-pressed")).toBe("true");
     expect(within(panel).getByRole("button", { name: /Plans/ })).toBeTruthy();
     expect(within(panel).queryByRole("button", { name: /Pricing/ })).toBeNull();
     expect(focusedIn(panel)).toBe(weight);
 
-    fireEvent.click(weight);
+    await fireEvent.click(weight);
 
     await expect(
       within(panel).findByRole("button", { name: /Pricing/ })
@@ -94,16 +88,16 @@ describe("reviewing one property", () => {
   });
 
   it("counts every override on the All lens and widens a narrowed list from it", async () => {
-    render(<Page headline="text-lg" />);
+    render(() => <Page headline="text-lg" />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     await within(panel).findByRole("button", { name: /Pricing/ });
     const all = lens(panel, /all/i);
     expect(all.textContent).toContain("2");
 
-    fireEvent.click(lens(panel, /weight/i));
+    await fireEvent.click(lens(panel, /weight/i));
     expect(all.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(all);
+    await fireEvent.click(all);
 
     await expect(
       within(panel).findByRole("button", { name: /Pricing/ })
@@ -115,17 +109,17 @@ describe("reviewing one property", () => {
 
 describe("the lenses while inspecting", () => {
   it("stay above the inspector, where one goes back to the list it narrows", async () => {
-    render(<Page headline="text-lg" />);
+    render(() => <Page headline="text-lg" />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     await within(panel).findByRole("button", { name: /Pricing/ });
-    fireEvent.click(lens(panel, /weight/i));
-    fireEvent.click(within(panel).getByRole("button", { name: /Plans/ }));
+    await fireEvent.click(lens(panel, /weight/i));
+    await fireEvent.click(within(panel).getByRole("button", { name: /Plans/ }));
     await within(panel).findByRole("button", { name: /back/i });
 
     expect(lens(panel, /weight/i).getAttribute("aria-pressed")).toBe("true");
 
-    fireEvent.click(lens(panel, /all/i));
+    await fireEvent.click(lens(panel, /all/i));
 
     await expect(
       within(panel).findByRole("button", { name: /Pricing/ })
@@ -135,15 +129,15 @@ describe("the lenses while inspecting", () => {
   });
 
   it("go back to the list they narrow from the inspector, even the pressed one", async () => {
-    render(<Page headline="text-lg" />);
+    render(() => <Page headline="text-lg" />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     await within(panel).findByRole("button", { name: /Pricing/ });
-    fireEvent.click(lens(panel, /weight/i));
-    fireEvent.click(within(panel).getByRole("button", { name: /Plans/ }));
+    await fireEvent.click(lens(panel, /weight/i));
+    await fireEvent.click(within(panel).getByRole("button", { name: /Plans/ }));
     await within(panel).findByRole("button", { name: /back/i });
 
-    fireEvent.click(lens(panel, /weight/i));
+    await fireEvent.click(lens(panel, /weight/i));
 
     await expect(
       within(panel).findByRole("button", { name: /Plans/ })

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { computed, type ComputedRef, type Ref, shallowRef } from "vue";
 
-import type { OverrideInstance } from "../fiber/scan-overrides";
+import type { OverrideInstance } from "../overrides/scan-overrides";
 import { elementTag } from "../panel/element-names";
 import { copyText } from "../shell/copy/copy-text";
 import { useBriefState } from "../shell/copy/use-brief-state";
@@ -46,17 +46,17 @@ function takeFeedbackId(): number {
 }
 
 function useCopy() {
-  const [feedback, setFeedback] = useBriefState<CopyFeedback>(COPY_FEEDBACK_MS);
+  const feedback = useBriefState<CopyFeedback>(COPY_FEEDBACK_MS);
 
   const copy = async (text: Promise<string>, subject: string | null) => {
     const id = takeFeedbackId();
-    setFeedback({ id, kind: "copied", subject });
+    feedback.value = { id, kind: "copied", subject };
     try {
       await copyText(text);
     } catch {
       // Reading sources can outlast the feedback, so the failure is said even once "Copied" is gone.
       if (id === feedbackCount) {
-        setFeedback({ id, kind: "failed", subject });
+        feedback.value = { id, kind: "failed", subject };
       }
     }
   };
@@ -81,8 +81,8 @@ async function elementNote(
   note: string,
   { components, instances }: Pick<CopyScope, "components" | "instances">
 ): Promise<string> {
-  const sites = await sitesOf(element, components);
-  const context = contextOf(element, instances);
+  const sites = await sitesOf(element, components());
+  const context = contextOf(element, instances());
   return formatNote({ context, note, sites });
 }
 
@@ -103,12 +103,12 @@ function showInPanel(options: {
 }
 
 function usePickMode() {
-  const [isPicking, setIsPicking] = useState(false);
+  const isPicking = shallowRef(false);
   const leave = () => {
-    setIsPicking(false);
+    isPicking.value = false;
   };
   const enter = () => {
-    setIsPicking(true);
+    isPicking.value = true;
   };
   return { enter, isPicking, leave };
 }
@@ -121,33 +121,33 @@ function openNewNote(notes: Notes, element: Element): void {
 }
 
 interface CopyScope {
-  components: readonly string[];
+  components: () => readonly string[];
   copy: (text: Promise<string>, subject: string | null) => Promise<void>;
-  instances: OverrideInstance[];
+  instances: () => OverrideInstance[];
   leave: () => void;
-  notes: Notes;
+  notes: () => Notes;
 }
 
 function copyActions(
   scope: CopyScope
 ): Pick<Picker, "copyAll" | "copyElement" | "saveAndCopyAll"> {
-  const { components, copy, leave, notes } = scope;
+  const { copy, leave } = scope;
   const copyNotes = async (list: Note[]) =>
-    formatNotes(await factsOf(list, components));
+    formatNotes(await factsOf(list, scope.components()));
   return {
     copyAll: () => {
-      void copy(copyNotes(notes.list), null);
+      void copy(copyNotes(scope.notes().list), null);
     },
     copyElement: (element, note) => {
       void copy(
         elementNote(element, note.trim(), scope),
         elementTag(componentOf(element), element.localName)
       );
-      notes.close();
+      scope.notes().close();
       leave();
     },
     saveAndCopyAll: () => {
-      const saved = notes.commit();
+      const saved = scope.notes().commit();
       if (saved.length > 0) {
         void copy(copyNotes(saved), null);
       }
@@ -156,47 +156,72 @@ function copyActions(
   };
 }
 
+function escapeAction(notes: ComputedRef<Notes>, stop: () => void): () => void {
+  return () => {
+    if (notes.value.card === null) {
+      stop();
+    } else {
+      notes.value.close();
+    }
+  };
+}
+
+function toggleAction(
+  isPicking: Ref<boolean>,
+  enter: () => void,
+  stop: () => void
+): () => void {
+  return () => {
+    if (isPicking.value) {
+      stop();
+    } else {
+      enter();
+    }
+  };
+}
+
 export function usePicker(
-  navigation: LayerNavigation,
-  instances: OverrideInstance[],
-  components: readonly string[]
-): Picker {
+  navigation: () => LayerNavigation,
+  instances: () => OverrideInstance[],
+  components: () => readonly string[]
+): ComputedRef<Picker> {
   const { enter, isPicking, leave } = usePickMode();
   const notes = useNotes(instances, components);
   const { copy, feedback } = useCopy();
   const stop = () => {
-    notes.commit();
+    notes.value.commit();
     leave();
   };
-
-  return {
-    ...copyActions({ components, copy, instances, leave, notes }),
-    components,
-    escape: () => {
-      if (notes.card === null) {
-        stop();
-      } else {
-        notes.close();
-      }
-    },
-    feedback,
-    inspect: (element) => {
-      stop();
-      showInPanel({ components, element, instances, navigation });
-    },
-    isActive: isPicking || notes.card !== null,
-    isPicking,
-    notes,
-    pick: (element) => {
-      openNewNote(notes, element);
-    },
-    stop,
-    toggle: () => {
-      if (isPicking) {
-        stop();
-      } else {
-        enter();
-      }
-    },
+  const pick = (element: Element) => {
+    openNewNote(notes.value, element);
   };
+  const inspect = (element: Element) => {
+    stop();
+    showInPanel({
+      components: components(),
+      element,
+      instances: instances(),
+      navigation: navigation(),
+    });
+  };
+  const actions = copyActions({
+    components,
+    copy,
+    instances,
+    leave,
+    notes: () => notes.value,
+  });
+  return computed(() => ({
+    ...actions,
+    components: components(),
+    escape: escapeAction(notes, stop),
+    feedback: feedback.value,
+    inspect,
+    isActive: isPicking.value || notes.value.card !== null,
+    isPicking: isPicking.value,
+    notes: notes.value,
+    pick,
+    stop,
+    toggle: toggleAction(isPicking, enter, stop),
+  }));
 }

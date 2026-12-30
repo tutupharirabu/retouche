@@ -1,10 +1,4 @@
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-  type RefObject,
-  useRef,
-} from "react";
+import { computed, type ComputedRef, type Ref } from "vue";
 
 import {
   type Edge,
@@ -24,11 +18,11 @@ export interface SheetHandleProps {
   "aria-keyshortcuts": string;
   "aria-label": string;
   onClick: (event: MouseEvent) => void;
-  onKeyDown: (event: KeyboardEvent) => void;
-  onLostPointerCapture: () => void;
-  onPointerDown: (event: PointerEvent) => void;
-  onPointerMove: (event: PointerEvent) => void;
-  onPointerUp: (event: PointerEvent) => void;
+  onKeydown: (event: KeyboardEvent) => void;
+  onLostpointercapture: () => void;
+  onPointerdown: (event: PointerEvent) => void;
+  onPointermove: (event: PointerEvent) => void;
+  onPointerup: (event: PointerEvent) => void;
 }
 
 interface SheetDrag {
@@ -42,12 +36,12 @@ interface SheetDrag {
 interface SheetOptions {
   dock: Dock;
   onClose: () => void;
-  surfaceRef: RefObject<HTMLDivElement | null>;
+  surfaceRef: Readonly<Ref<HTMLDivElement | null>>;
 }
 
 type PointerHandlers = Pick<
   SheetHandleProps,
-  "onLostPointerCapture" | "onPointerDown" | "onPointerMove" | "onPointerUp"
+  "onLostpointercapture" | "onPointerdown" | "onPointermove" | "onPointerup"
 >;
 
 const TAP_SLOP = 6;
@@ -63,6 +57,13 @@ const KEY_DETENTS: Record<Edge, Map<string, SheetDetent>> = {
   ]),
 };
 
+function capturePointer(event: PointerEvent): void {
+  const target = event.currentTarget;
+  if (target instanceof Element) {
+    target.setPointerCapture(event.pointerId);
+  }
+}
+
 function followHandle(
   drag: SheetDrag,
   event: PointerEvent,
@@ -75,7 +76,9 @@ function followHandle(
     min: 0,
   });
   drag.share = grown / height;
-  drag.hasMoved ||= Math.abs(travel) > TAP_SLOP;
+  if (Math.abs(travel) > TAP_SLOP) {
+    drag.hasMoved = true;
+  }
   drag.samples = recentSamples(drag.samples, sampleOf(event));
 }
 
@@ -89,7 +92,7 @@ function landingShare(
 }
 
 function startDrag(event: PointerEvent, dock: Dock): SheetDrag {
-  event.currentTarget.setPointerCapture(event.pointerId);
+  capturePointer(event);
   const share = sheetShare(dock.sheet, window.innerHeight);
   return {
     from: share,
@@ -102,7 +105,8 @@ function startDrag(event: PointerEvent, dock: Dock): SheetDrag {
 
 function settle(
   released: SheetDrag,
-  { event, options }: { event: PointerEvent | null; options: SheetOptions }
+  event: PointerEvent | null,
+  options: SheetOptions
 ): void {
   const { dock, onClose } = options;
   const samples = releaseSamples(released.samples, event);
@@ -118,66 +122,83 @@ function settle(
 
 interface HandlePointer {
   handlers: PointerHandlers;
-  wasDragged: RefObject<boolean>;
+  isDragged: () => boolean;
 }
 
-function useHandlePointer(options: SheetOptions): HandlePointer {
-  const { dock, surfaceRef } = options;
-  const drag = useRef<SheetDrag | null>(null);
-  const wasDragged = useRef(false);
+function useHandlePointer(options: () => SheetOptions): HandlePointer {
+  let drag: SheetDrag | null = null;
+  let wasDragged = false;
 
-  const release = (event: PointerEvent | null) => {
-    const surface = surfaceRef.current;
-    const released = drag.current;
-    drag.current = null;
-    if (!(surface && released)) {
+  const release = (event: PointerEvent | null): void => {
+    const current = options();
+    const surface = current.surfaceRef.value;
+    const released = drag;
+    drag = null;
+    if (surface === null || released === null) {
       return;
     }
     delete surface.dataset.resizing;
-    wasDragged.current = released.hasMoved;
-    settle(released, { event, options });
+    wasDragged = released.hasMoved;
+    settle(released, event, current);
   };
 
   const handlers: PointerHandlers = {
-    onLostPointerCapture: () => {
+    onLostpointercapture: () => {
       release(null);
     },
-    onPointerDown: (event) => {
-      const surface = surfaceRef.current;
-      if (surface && event.button === 0) {
+    onPointerdown: (event) => {
+      const { dock, surfaceRef } = options();
+      const surface = surfaceRef.value;
+      if (surface !== null && event.button === 0) {
         surface.dataset.resizing = "true";
-        drag.current = startDrag(event, dock);
+        drag = startDrag(event, dock);
       }
     },
-    onPointerMove: (event) => {
-      if (drag.current) {
-        followHandle(drag.current, event, GROWTH[dock.edge]);
-        dock.previewSheet(drag.current.share);
+    onPointermove: (event) => {
+      const { dock } = options();
+      const active = drag;
+      if (active !== null) {
+        followHandle(active, event, GROWTH[dock.edge]);
+        dock.previewSheet(active.share);
       }
     },
-    onPointerUp: release,
+    onPointerup: release,
   };
-  return { handlers, wasDragged };
+  return {
+    handlers,
+    isDragged: () => wasDragged,
+  };
 }
 
-export function useSheetDrag(options: SheetOptions): SheetHandleProps {
-  const { dock } = options;
-  const { handlers, wasDragged } = useHandlePointer(options);
-  return {
-    "aria-keyshortcuts": "ArrowUp ArrowDown",
-    "aria-label": dock.sheet === "full" ? "Shrink panel" : "Expand panel",
-    onClick: (event) => {
-      if (event.detail === 0 || !wasDragged.current) {
-        dock.fitSheet(dock.sheet === "full" ? "half" : "full");
-      }
-    },
-    onKeyDown: (event) => {
-      const detent = KEY_DETENTS[dock.edge].get(event.key);
-      if (detent !== undefined) {
-        event.preventDefault();
-        dock.fitSheet(detent);
-      }
-    },
-    ...handlers,
+export function useSheetDrag(
+  options: () => SheetOptions
+): ComputedRef<SheetHandleProps> {
+  const { handlers, isDragged } = useHandlePointer(options);
+
+  const onClick = (event: MouseEvent): void => {
+    const { dock } = options();
+    if (event.detail === 0 || !isDragged()) {
+      dock.fitSheet(dock.sheet === "full" ? "half" : "full");
+    }
   };
+
+  const onKeydown = (event: KeyboardEvent): void => {
+    const { dock } = options();
+    const detent = KEY_DETENTS[dock.edge].get(event.key);
+    if (detent !== undefined) {
+      event.preventDefault();
+      dock.fitSheet(detent);
+    }
+  };
+
+  return computed<SheetHandleProps>(() => {
+    const { dock } = options();
+    return {
+      "aria-keyshortcuts": "ArrowUp ArrowDown",
+      "aria-label": dock.sheet === "full" ? "Shrink panel" : "Expand panel",
+      onClick,
+      onKeydown,
+      ...handlers,
+    };
+  });
 }

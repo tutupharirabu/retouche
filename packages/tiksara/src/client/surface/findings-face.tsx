@@ -1,23 +1,30 @@
 import { presence } from "../motion/presence";
 import { CheckIcon } from "../shell/icons";
+import { attached } from "../view/attached";
+import { view } from "../view/view";
 import type { OpenFace } from "./toolbar";
 
-function FindingCount({ count }: { count: number }) {
-  if (count === 0) {
+const FindingCount = view<{ count: number }>(
+  "FindingCount",
+  { count: null },
+  (props) => () => {
+    const { count } = props;
+    if (count === 0) {
+      return (
+        <span class="dt-count" data-tone="clean">
+          <CheckIcon />
+        </span>
+      );
+    }
     return (
-      <span className="dt-count" data-tone="clean">
-        <CheckIcon />
+      <span class="dt-count">
+        <span key={count} {...attached(presence)}>
+          {count}
+        </span>
       </span>
     );
   }
-  return (
-    <span className="dt-count">
-      <span key={count} ref={presence}>
-        {count}
-      </span>
-    </span>
-  );
-}
+);
 
 export function findingsFace({
   findings,
@@ -27,10 +34,10 @@ export function findingsFace({
   hasConfigError: boolean;
 }): OpenFace {
   if (hasConfigError) {
-    return { face: <span className="dt-open-label">Config error</span> };
+    return { face: () => <span class="dt-open-label">Config error</span> };
   }
   return {
-    face: <FindingCount count={findings} />,
+    face: () => <FindingCount count={findings} />,
     name: `Open Tiksara: ${findings === 0 ? "nothing" : findings} to review`,
   };
 }

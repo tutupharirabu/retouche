@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { computed, type ComputedRef } from "vue";
 import { z } from "zod";
 
 import { THEMES, type Theme } from "../../theme";
@@ -6,6 +6,7 @@ import {
   type StoredPreference,
   useStoredPreference,
 } from "../shell/stored-preference";
+import { useStore } from "../view/use-store";
 import { pageTheme, watchPageTheme } from "./page-theme";
 
 export interface ThemeChoice {
@@ -35,15 +36,16 @@ function currentTheme(): Theme {
   return seenTheme;
 }
 
-export function useTheme(): ThemeChoice {
-  const page = useSyncExternalStore(watchTheme, currentTheme);
-  const [chosen, setChosen] = useStoredPreference(CHOSEN_THEME);
-  const theme = chosen ?? page;
-  return {
-    theme,
-    toggle: () => {
-      const next = theme === "dark" ? "light" : "dark";
-      setChosen(next === page ? null : next);
-    },
+export function useTheme(): ComputedRef<ThemeChoice> {
+  const page = useStore(watchTheme, currentTheme);
+  const chosen = useStoredPreference(CHOSEN_THEME);
+  const theme = computed<Theme>(() => chosen.value ?? page.value);
+  const toggle = (): void => {
+    const next = theme.value === "dark" ? "light" : "dark";
+    chosen.value = next === page.value ? null : next;
   };
+  return computed<ThemeChoice>(() => ({
+    theme: theme.value,
+    toggle,
+  }));
 }

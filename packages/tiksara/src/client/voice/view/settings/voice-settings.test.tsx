@@ -1,17 +1,11 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   BUILT_IN_AGENTS,
   type ListedAgent,
   VOICE_MAX_IMAGES,
 } from "../../../../protocol";
+import { fireEvent, render, screen, within } from "../../../testing/dom";
 import { openOptions, pickOption } from "../../../testing/select-field";
 import { COPY_ALL_NAME } from "../../feedback/copy/copy-button";
 import {
@@ -23,8 +17,6 @@ import type { VoicePreferences } from "../../voice";
 import { VoiceHarness } from "../testing/voice-harness";
 import { AGENT_NAME, AGENT_SELECT_NAME } from "./agent/agent-choice";
 import { SCREENSHOTS_NAME } from "./writing-options";
-
-afterEach(cleanup);
 
 const MANY_AGENTS: ListedAgent[] = [
   {
@@ -115,11 +107,11 @@ function namesEachBuiltInAgentOnce(): void {
   }
 }
 
-function openWriter(): HTMLElement {
+async function openWriter(): Promise<HTMLElement> {
   const picker = screen.getByRole("button", {
     name: new RegExp(`^${AGENT_NAME}`, "u"),
   });
-  fireEvent.click(picker);
+  await fireEvent.click(picker);
   return (
     document.querySelector<HTMLElement>(
       `#${picker.getAttribute("aria-controls") ?? ""}`
@@ -134,12 +126,12 @@ function isHinted(list: HTMLElement, name: string): boolean {
 }
 
 describe("the agent that writes feedback", () => {
-  it("lists every configured agent, whatever its name", () => {
+  it("lists every configured agent, whatever its name", async () => {
     const { voice } = fakeVoice({ agents: MANY_AGENTS });
-    render(<VoiceHarness voice={voice} />);
-    openWriter();
+    render(() => <VoiceHarness voice={voice} />);
+    await openWriter();
 
-    const list = openOptions(AGENT_SELECT_NAME);
+    const list = await openOptions(AGENT_SELECT_NAME);
     expect(within(list).getAllByRole("option")).toStrictEqual(
       MANY_AGENTS.map(({ name }) => within(list).getByRole("option", { name }))
     );
@@ -147,9 +139,9 @@ describe("the agent that writes feedback", () => {
 
   it("saves the agent picked far down the list", async () => {
     const { actions, voice } = fakeVoice({ agents: MANY_AGENTS });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
-    openWriter();
+    await openWriter();
     await pickOption(
       AGENT_SELECT_NAME,
       "Ollama on this machine · qwen3-coder:30b"
@@ -158,10 +150,10 @@ describe("the agent that writes feedback", () => {
     expect(actions.setPreferences).toHaveBeenCalledWith({ agent: "ollama" });
   });
 
-  it("says once how agents on this computer run, and where an API agent sends what you say", () => {
+  it("says once how agents on this computer run, and where an API agent sends what you say", async () => {
     const { voice } = fakeVoice({ agents: MANY_AGENTS });
-    render(<VoiceHarness voice={voice} />);
-    openWriter();
+    render(() => <VoiceHarness voice={voice} />);
+    await openWriter();
     const select = screen.getByRole("combobox", { name: AGENT_SELECT_NAME });
     const tipId = select.getAttribute("aria-describedby") ?? "";
 
@@ -169,7 +161,7 @@ describe("the agent that writes feedback", () => {
       .getAllByRole("tooltip", { hidden: true })
       .find(({ id }) => id === tipId);
     expect(tip?.textContent).toMatch(/read-only/u);
-    const list = openOptions(AGENT_SELECT_NAME);
+    const list = await openOptions(AGENT_SELECT_NAME);
     expect(isHinted(list, "Claude Code")).toBeFalsy();
     expect(
       isHinted(list, "Ollama on this machine · qwen3-coder:30b")
@@ -178,31 +170,31 @@ describe("the agent that writes feedback", () => {
 });
 
 describe("the screenshots each analysis run attaches", () => {
-  it("offers none up to the most a run can attach, starting from the saved count", () => {
+  it("offers none up to the most a run can attach, starting from the saved count", async () => {
     const { actions, voice } = fakeVoice({
       preferences: chosen({ images: 3 }),
     });
-    render(<VoiceHarness voice={voice} />);
-    openWriter();
+    render(() => <VoiceHarness voice={voice} />);
+    await openWriter();
 
     const count = screen.getByRole("textbox", { name: SCREENSHOTS_NAME });
     expect(count).toHaveProperty("value", "3");
-    fireEvent.keyDown(count, { key: "Home" });
-    fireEvent.keyDown(count, { key: "End" });
+    await fireEvent.keyDown(count, { key: "Home" });
+    await fireEvent.keyDown(count, { key: "End" });
     expect(actions.setPreferences.mock.calls).toStrictEqual([
       [{ images: 0 }],
       [{ images: VOICE_MAX_IMAGES }],
     ]);
   });
 
-  it("saves the count picked, none included", () => {
+  it("saves the count picked, none included", async () => {
     const { actions, voice } = fakeVoice();
-    render(<VoiceHarness voice={voice} />);
-    openWriter();
+    render(() => <VoiceHarness voice={voice} />);
+    await openWriter();
 
     const count = screen.getByRole("textbox", { name: SCREENSHOTS_NAME });
-    fireEvent.change(count, { target: { value: "0" } });
-    fireEvent.change(count, { target: { value: "5" } });
+    await fireEvent.change(count, { target: { value: "0" } });
+    await fireEvent.change(count, { target: { value: "5" } });
 
     expect(actions.setPreferences.mock.calls).toStrictEqual([
       [{ images: 0 }],
@@ -210,10 +202,10 @@ describe("the screenshots each analysis run attaches", () => {
     ]);
   });
 
-  it("is not offered without an agent to send screenshots to", () => {
+  it("is not offered without an agent to send screenshots to", async () => {
     const { voice } = fakeVoice({ agents: [] });
-    render(<VoiceHarness voice={voice} />);
-    openWriter();
+    render(() => <VoiceHarness voice={voice} />);
+    await openWriter();
 
     expect(
       screen.queryByRole("textbox", { name: SCREENSHOTS_NAME })
@@ -222,49 +214,49 @@ describe("the screenshots each analysis run attaches", () => {
 });
 
 describe("whether an agent can write feedback", () => {
-  it("flags only the agents that are signed out", () => {
+  it("flags only the agents that are signed out", async () => {
     const { voice } = fakeVoice({ agents: EVERY_STATE });
-    render(<VoiceHarness voice={voice} />);
-    openWriter();
+    render(() => <VoiceHarness voice={voice} />);
+    await openWriter();
 
-    const list = openOptions(AGENT_SELECT_NAME);
+    const list = await openOptions(AGENT_SELECT_NAME);
     expect(isHinted(list, "Codex")).toBeTruthy();
     expect(isHinted(list, "Mastra Code")).toBeFalsy();
   });
 
-  it("names the command that signs the chosen agent in when it is signed out", () => {
+  it("names the command that signs the chosen agent in when it is signed out", async () => {
     const { voice } = fakeVoice({
       agents: EVERY_STATE,
       preferences: chosen({ agent: "codex" }),
     });
-    render(<VoiceHarness voice={voice} />);
-    const tray = openWriter();
+    render(() => <VoiceHarness voice={voice} />);
+    const tray = await openWriter();
 
     expect(within(tray).getByText("codex")).toBeTruthy();
   });
 });
 
 describe("with no agent to write feedback", () => {
-  it("says where an agent would come from", () => {
+  it("says where an agent would come from", async () => {
     const { voice } = fakeVoice({ agents: [] });
-    render(<VoiceHarness voice={voice} />);
-    openWriter();
+    render(() => <VoiceHarness voice={voice} />);
+    await openWriter();
 
     expect(screen.getByRole("group", { name: AGENT_SELECT_NAME })).toBeTruthy();
     namesEachBuiltInAgentOnce();
   });
 
-  it("hands what was said to any agent after the recording, saying how to have it written here behind the writer", () => {
+  it("hands what was said to any agent after the recording, saying how to have it written here behind the writer", async () => {
     const session = voiceSession({
       passages: [voicePassage("p1", { text: "The header feels heavy" })],
     });
     const { voice } = fakeVoice({ agents: [], session });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
     expect(screen.getByRole("button", { name: COPY_ALL_NAME })).toBeTruthy();
     expect(screen.queryByText(new RegExp(BUILT_IN_AGENTS[0].name))).toBeNull();
 
-    openWriter();
+    await openWriter();
 
     namesEachBuiltInAgentOnce();
   });

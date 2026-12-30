@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { computed, shallowRef, type ComputedRef } from "vue";
 
 import type { ListedTranscriber } from "../../protocol";
+import { afterRender } from "../view/after-render";
 import {
   canRecognizeOnDevice,
   type DeviceAvailability,
@@ -30,29 +31,35 @@ interface ListeningChoice {
 }
 
 function useDeviceAvailability(
-  language: string,
-  isShown: boolean
-): DeviceAvailability | null {
-  const [check, setCheck] = useState<DeviceCheck | null>(null);
+  language: () => string,
+  isShown: () => boolean
+): ComputedRef<DeviceAvailability | null> {
+  const check = shallowRef<DeviceCheck | null>(null);
 
-  useEffect(() => {
-    if (!isShown) {
-      return;
-    }
-    let isCurrent = true;
-    const probe = async () => {
-      const availability = await deviceAvailability(language);
-      if (isCurrent) {
-        setCheck({ availability, language });
+  afterRender(
+    () => [isShown(), language()],
+    ([shown, searched]) => {
+      if (!shown) {
+        return;
       }
-    };
-    void probe();
-    return () => {
-      isCurrent = false;
-    };
-  }, [isShown, language]);
+      let isCurrent = true;
+      const probe = async () => {
+        const availability = await deviceAvailability(searched);
+        if (isCurrent) {
+          check.value = { availability, language: searched };
+        }
+      };
+      void probe();
+      return () => {
+        isCurrent = false;
+      };
+    }
+  );
 
-  return check?.language === language ? check.availability : null;
+  return computed(() => {
+    const current = check.value;
+    return current?.language === language() ? current.availability : null;
+  });
 }
 
 function canRecordSpeech(): boolean {
@@ -95,41 +102,50 @@ function blockerOf(
   return isDeviceLacking ? "speech-pack" : null;
 }
 
-export function useListening(options: {
-  isShown: boolean;
-  stored: Listening & { language: string };
-  /** Those of the route, or null before it answered. */
-  transcribers: readonly ListedTranscriber[] | null;
-}): ListeningChoice {
-  const { isShown, stored, transcribers: known } = options;
-  const device = useDeviceAvailability(stored.language, isShown);
-  const canRecord = canRecordSpeech();
-  const transcribers = canRecord ? (known ?? []) : [];
-  const possible: Record<SpeechHearing, boolean> = {
-    browser: recognitionClass() !== null,
-    device: canRecognizeOnDevice(),
-  };
-  const offered = {
-    ...possible,
-    device: possible.device && device !== null && device !== "unavailable",
-  };
-  const isStoredPossible =
-    stored.hearing === "transcriber"
-      ? canRecord &&
-        (known === null ||
-          transcribers.some(
-            (each) => each.id === stored.transcriber && canListenThrough(each)
-          ))
-      : possible[stored.hearing];
-  const listening = isStoredPossible
-    ? { hearing: stored.hearing, transcriber: stored.transcriber }
-    : fallback(offered, transcribers);
-  const hearings = SPEECH_HEARINGS.filter(
-    (each) => offered[each] || (each === listening?.hearing && possible[each])
+export function useListening(
+  options: () => {
+    isShown: boolean;
+    stored: Listening & { language: string };
+    /** Those of the route, or null before it answered. */
+    transcribers: readonly ListedTranscriber[] | null;
+  }
+): ComputedRef<ListeningChoice> {
+  const device = useDeviceAvailability(
+    () => options().stored.language,
+    () => options().isShown
   );
-  return {
-    blocker: blockerOf(listening, device),
-    listening,
-    offer: { canAddKey: canRecord && known !== null, hearings, transcribers },
-  };
+  return computed(() => {
+    const { stored, transcribers: known } = options();
+    const canRecord = canRecordSpeech();
+    const transcribers = canRecord ? (known ?? []) : [];
+    const possible: Record<SpeechHearing, boolean> = {
+      browser: recognitionClass() !== null,
+      device: canRecognizeOnDevice(),
+    };
+    const deviceNow = device.value;
+    const offered = {
+      ...possible,
+      device:
+        possible.device && deviceNow !== null && deviceNow !== "unavailable",
+    };
+    const isStoredPossible =
+      stored.hearing === "transcriber"
+        ? canRecord &&
+          (known === null ||
+            transcribers.some(
+              (each) => each.id === stored.transcriber && canListenThrough(each)
+            ))
+        : possible[stored.hearing];
+    const listening = isStoredPossible
+      ? { hearing: stored.hearing, transcriber: stored.transcriber }
+      : fallback(offered, transcribers);
+    const hearings = SPEECH_HEARINGS.filter(
+      (each) => offered[each] || (each === listening?.hearing && possible[each])
+    );
+    return {
+      blocker: blockerOf(listening, deviceNow),
+      listening,
+      offer: { canAddKey: canRecord && known !== null, hearings, transcribers },
+    };
+  });
 }

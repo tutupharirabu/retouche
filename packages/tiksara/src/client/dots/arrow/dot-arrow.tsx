@@ -1,4 +1,5 @@
 import { handArrow } from "../../../hand-arrow";
+import { view } from "../../view/view";
 
 export const ARROW = { label: 18, reach: 16, size: 11 } as const;
 
@@ -41,16 +42,20 @@ export function aimInside(
   return `${vertical}-${horizontal}` as const;
 }
 
-export function DotArrow({ seed }: { seed: string }) {
-  const { head, shaft } = handArrow(seed, ARROW.size);
-  return (
-    <svg
-      aria-hidden="true"
-      className="dt-dot-arrow"
-      viewBox={`0 0 ${ARROW.size} ${ARROW.size}`}
-    >
-      <path d={shaft} pathLength={1} />
-      <path d={head} pathLength={1} />
-    </svg>
-  );
-}
+export const DotArrow = view<{ seed: string }>(
+  "DotArrow",
+  { seed: null },
+  (props) => () => {
+    const { head, shaft } = handArrow(props.seed, ARROW.size);
+    return (
+      <svg
+        aria-hidden="true"
+        class="dt-dot-arrow"
+        viewBox={`0 0 ${ARROW.size} ${ARROW.size}`}
+      >
+        <path d={shaft} pathLength={1} />
+        <path d={head} pathLength={1} />
+      </svg>
+    );
+  }
+);

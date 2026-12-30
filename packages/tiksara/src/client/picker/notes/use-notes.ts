@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { computed, type ComputedRef, type ShallowRef, shallowRef } from "vue";
 
-import type { OverrideInstance } from "../../fiber/scan-overrides";
+import type { OverrideInstance } from "../../overrides/scan-overrides";
 import { contextOf, type ElementContext, locate } from "./element-context";
 
 export interface Note {
@@ -63,75 +63,116 @@ function committed(
 }
 
 function useUndoableList() {
-  const [list, setList] = useState<Note[]>([]);
-  const [removed, setRemoved] = useState<Note[] | null>(null);
+  const list = shallowRef<Note[]>([]);
+  const removed = shallowRef<Note[] | null>(null);
+  const drop = (isKept: (note: Note) => boolean): Note[] => {
+    const kept = list.value.filter(isKept);
+    removed.value = list.value.filter((note) => !isKept(note));
+    list.value = kept;
+    return kept;
+  };
+  const restore = () => {
+    list.value = [...list.value, ...(removed.value ?? [])].toSorted(
+      (a, b) => a.id - b.id
+    );
+    removed.value = null;
+  };
   return {
-    drop: (isKept: (note: Note) => boolean): Note[] => {
-      const kept = list.filter(isKept);
-      setRemoved(list.filter((note) => !isKept(note)));
-      setList(kept);
-      return kept;
-    },
+    drop,
     forgetRemoved: () => {
-      setRemoved(null);
+      removed.value = null;
     },
     list,
     removed,
-    // Ids only grow, so sorting by id puts each note back where it was.
-    restore: () => {
-      setList([...list, ...(removed ?? [])].toSorted((a, b) => a.id - b.id));
-      setRemoved(null);
-    },
-    setList,
+    restore,
   };
 }
 
-export function useNotes(
-  instances: OverrideInstance[],
-  components: readonly string[]
-): Notes {
-  const { drop, list, setList, ...undo } = useUndoableList();
-  const [card, setCard] = useState<OpenCard | null>(null);
-  const [draft, setDraft] = useState("");
-  const commit = () => {
-    setCard(null);
-    setDraft("");
-    if (card !== null && card.noteId !== null && draft.trim() === "") {
-      return drop(({ id }) => id !== card.noteId);
-    }
-    const next = card ? committed(list, card, { draft, instances }) : list;
-    setList(next);
-    return next;
-  };
+interface CommitState {
+  card: ShallowRef<OpenCard | null>;
+  draft: ShallowRef<string>;
+  drop: (isKept: (note: Note) => boolean) => Note[];
+  instances: () => OverrideInstance[];
+  list: ShallowRef<Note[]>;
+}
 
-  return {
-    ...undo,
-    card,
-    clear: () => {
-      drop(() => false);
-      setCard(null);
-      setDraft("");
-    },
-    close: () => {
-      setCard(null);
-      setDraft("");
-    },
-    commit,
-    draft,
-    list,
-    open: (target) => {
-      const kept = draft.trim() === "" ? list : commit();
-      locate(target.element, components);
-      setCard({ ...target, opening: takeOpening() });
-      setDraft(kept.find(({ id }) => id === target.noteId)?.text ?? "");
-    },
-    remove: (id) => {
-      drop((note) => note.id !== id);
-      if (card?.noteId === id) {
-        setCard(null);
-        setDraft("");
-      }
-    },
-    setDraft,
+function commitNotes(state: CommitState): Note[] {
+  const currentCard = state.card.value;
+  const currentDraft = state.draft.value;
+  state.card.value = null;
+  state.draft.value = "";
+  if (
+    currentCard !== null &&
+    currentCard.noteId !== null &&
+    currentDraft.trim() === ""
+  ) {
+    return state.drop(({ id }) => id !== currentCard.noteId);
+  }
+  const next = currentCard
+    ? committed(state.list.value, currentCard, {
+        draft: currentDraft,
+        instances: state.instances(),
+      })
+    : state.list.value;
+  state.list.value = next;
+  return next;
+}
+
+interface OpenState extends CommitState {
+  commit: () => Note[];
+  components: () => readonly string[];
+  target: NoteCardTarget;
+}
+
+function openNote(state: OpenState): void {
+  const kept =
+    state.draft.value.trim() === "" ? state.list.value : state.commit();
+  locate(state.target.element, state.components());
+  state.card.value = { ...state.target, opening: takeOpening() };
+  state.draft.value =
+    kept.find(({ id }) => id === state.target.noteId)?.text ?? "";
+}
+
+export function useNotes(
+  instances: () => OverrideInstance[],
+  components: () => readonly string[]
+): ComputedRef<Notes> {
+  const { drop, forgetRemoved, list, removed, restore } = useUndoableList();
+  const card = shallowRef<OpenCard | null>(null);
+  const draft = shallowRef("");
+  const close = () => {
+    card.value = null;
+    draft.value = "";
   };
+  const state = { card, draft, drop, instances, list };
+  const commit = (): Note[] => commitNotes(state);
+  const open = (target: NoteCardTarget) => {
+    openNote({ ...state, commit, components, target });
+  };
+  const remove = (id: number) => {
+    drop((note) => note.id !== id);
+    if (card.value?.noteId === id) {
+      close();
+    }
+  };
+  const clear = () => {
+    drop(() => false);
+    close();
+  };
+  return computed(() => ({
+    card: card.value,
+    clear,
+    close,
+    commit,
+    draft: draft.value,
+    forgetRemoved,
+    list: list.value,
+    open,
+    remove,
+    removed: removed.value,
+    restore,
+    setDraft: (nextDraft: string) => {
+      draft.value = nextDraft;
+    },
+  }));
 }

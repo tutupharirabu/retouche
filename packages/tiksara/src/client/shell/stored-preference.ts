@@ -1,5 +1,7 @@
-import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
+import { type Ref, shallowRef } from "vue";
 import type { z } from "zod";
+
+import { afterRender } from "../view/after-render";
 
 type StorageKind = "local" | "session";
 
@@ -47,14 +49,17 @@ export function removeStored<Value>(preference: StoredPreference<Value>): void {
 export function useStoredPreference<Value>(
   preference: StoredPreference<Value>,
   shouldPersist = true
-): [Value, Dispatch<SetStateAction<Value>>] {
-  const [value, setValue] = useState(() =>
+): Ref<Value> {
+  const value = shallowRef<Value>(
     shouldPersist ? readStored(preference) : preference.fallback
   );
-  useEffect(() => {
-    if (shouldPersist) {
-      writeStored(preference, value);
+  afterRender(
+    () => [value.value],
+    () => {
+      if (shouldPersist) {
+        writeStored(preference, value.value);
+      }
     }
-  }, [preference, shouldPersist, value]);
-  return [value, setValue];
+  );
+  return value;
 }

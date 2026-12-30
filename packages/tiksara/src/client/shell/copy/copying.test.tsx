@@ -1,13 +1,3 @@
-import "../../testing/instrument";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
 import {
   afterEach,
   beforeAll,
@@ -19,6 +9,15 @@ import {
   vi,
 } from "vitest";
 
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "../../testing/dom";
 import {
   captureClipboard,
   clickOn,
@@ -71,11 +70,11 @@ function serveCopyCommand() {
 }
 
 function showPrompt(): HTMLElement {
-  render(
+  render(() => (
     <PromptButton text="Fix the heading" title="Copy the prompt">
       Fix it
     </PromptButton>
-  );
+  ));
   return screen.getByRole("button", { name: /copy prompt/i });
 }
 
@@ -83,15 +82,15 @@ function isCopied(): boolean {
   return screen.queryByRole("button", { name: /copied/i }) !== null;
 }
 
-function pass(ms: number): void {
-  act(() => {
+async function pass(ms: number): Promise<void> {
+  await act(() => {
     vi.advanceTimersByTime(ms);
   });
 }
 
 const press = async (button: HTMLElement) => {
   await act(async () => {
-    fireEvent.click(button);
+    await fireEvent.click(button);
     await Promise.resolve();
   });
 };
@@ -127,12 +126,12 @@ describe("copying a prompt", () => {
     const button = showPrompt();
 
     await press(button);
-    pass(COPY_FEEDBACK_MS - 100);
+    await pass(COPY_FEEDBACK_MS - 100);
     await press(button);
-    pass(COPY_FEEDBACK_MS - 100);
+    await pass(COPY_FEEDBACK_MS - 100);
     expect(isCopied()).toBeTruthy();
 
-    pass(100);
+    await pass(100);
     expect(isCopied()).toBeFalsy();
   });
 });
@@ -141,16 +140,18 @@ describe("copying an element while picking", () => {
   it("says the copy failed even when the refusal comes after Copied is gone", async () => {
     const answer = Promise.withResolvers<undefined>();
     const writeText = captureClipboard().mockReturnValue(answer.promise);
-    const { layer, panel } = await startPicking(<Page />);
-    clickOn(layer, screen.getByText("Pricing"));
+    const { layer, panel } = await startPicking(() => <Page />);
+    await clickOn(layer, screen.getByText("Pricing"));
     const card = within(panel).getByRole("form");
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
-    fireEvent.keyDown(within(card).getByRole("textbox"), { key: "Enter" });
+    await fireEvent.keyDown(within(card).getByRole("textbox"), {
+      key: "Enter",
+    });
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledOnce();
     });
-    pass(COPY_FEEDBACK_MS);
+    await pass(COPY_FEEDBACK_MS);
     expect(within(panel).queryByText(/copied/i)).toBeNull();
     answer.reject(new DOMException("Document is not focused"));
 

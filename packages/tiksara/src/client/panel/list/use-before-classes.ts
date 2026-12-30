@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { computed, type ComputedRef, shallowRef } from "vue";
 
-import type { CallSite } from "../../fiber/call-sites";
-import type { OverrideInstance } from "../../fiber/scan-overrides";
-import { measureBeforeClasses } from "../../fiber/strip/strip-override";
+import type { CallSite } from "../../overrides/call-sites";
+import type { OverrideInstance } from "../../overrides/scan-overrides";
+import { measureBeforeClasses } from "../../overrides/strip/strip-override";
+import { afterRender } from "../../view/after-render";
 
 const PANEL_MORPH_MS = 300;
 
@@ -20,38 +21,39 @@ function measuredOf(sites: CallSite[]): BeforeClasses {
 }
 
 export function useBeforeClasses(
-  sites: CallSite[],
-  isShown: boolean
-): BeforeClasses {
-  const [known, setKnown] = useState(() => measuredOf(sites));
-  const shownSince = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (!isShown) {
-      shownSince.current = null;
-      return;
+  sites: () => CallSite[],
+  isShown: () => boolean
+): ComputedRef<BeforeClasses> {
+  const known = shallowRef(measuredOf(sites()));
+  let shownSince: number | null = null;
+  afterRender(
+    () => [isShown(), known.value, sites()] as const,
+    ([shown, currentKnown]) => {
+      if (!shown) {
+        shownSince = null;
+        return;
+      }
+      const since = shownSince ?? performance.now();
+      shownSince = since;
+      if (sites().every(({ lead }) => currentKnown.has(lead))) {
+        return;
+      }
+      const timer = window.setTimeout(
+        () => {
+          const pending = sites()
+            .map(({ lead }) => lead)
+            .filter((lead) => !measured.has(lead));
+          for (const [lead, classes] of measureBeforeClasses(pending)) {
+            measured.set(lead, classes);
+          }
+          known.value = measuredOf(sites());
+        },
+        Math.max(0, since + PANEL_MORPH_MS - performance.now())
+      );
+      return () => {
+        window.clearTimeout(timer);
+      };
     }
-    const since = shownSince.current ?? performance.now();
-    shownSince.current = since;
-    if (sites.every(({ lead }) => known.has(lead))) {
-      return;
-    }
-    const timer = window.setTimeout(
-      () => {
-        const pending = sites
-          .map(({ lead }) => lead)
-          .filter((lead) => !measured.has(lead));
-        for (const [lead, classes] of measureBeforeClasses(pending)) {
-          measured.set(lead, classes);
-        }
-        setKnown(measuredOf(sites));
-      },
-      Math.max(0, since + PANEL_MORPH_MS - performance.now())
-    );
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [isShown, known, sites]);
-
-  return known;
+  );
+  return computed(() => known.value);
 }

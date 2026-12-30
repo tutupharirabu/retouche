@@ -1,4 +1,5 @@
 import type { FollowState, VoiceFollow } from "../../../voice/follow-cards";
+import { view } from "../../view/view";
 
 export type FollowCard = VoiceFollow["cards"][string];
 
@@ -44,22 +45,27 @@ export function isHandled(
   return isUndoAsked || (card !== undefined && IS_HANDLED[card.state]);
 }
 
-export function FollowStatus({
-  card,
-  isUndoAsked,
-}: {
+interface FollowStatusProps {
   card: FollowCard | undefined;
   isUndoAsked: boolean;
-}) {
-  const state = cardFollow(card, isUndoAsked);
-  if (state === null) {
-    return null;
-  }
-  const note = state === card?.state && state !== "working" ? card.note : null;
-  return (
-    <p className="dt-voice-follow-state" data-state={state}>
-      <span>{FOLLOW_NAMES[state]}</span>
-      {note !== null && <span className="dt-voice-follow-note">{note}</span>}
-    </p>
-  );
 }
+
+export const FollowStatus = view<FollowStatusProps>(
+  "FollowStatus",
+  { card: null, isUndoAsked: null },
+  (props) => () => {
+    const { card, isUndoAsked } = props;
+    const state = cardFollow(card, isUndoAsked);
+    if (state === null) {
+      return null;
+    }
+    const note =
+      state === card?.state && state !== "working" ? card.note : null;
+    return (
+      <p class="dt-voice-follow-state" data-state={state}>
+        <span>{FOLLOW_NAMES[state]}</span>
+        {note !== null && <span class="dt-voice-follow-note">{note}</span>}
+      </p>
+    );
+  }
+);

@@ -1,8 +1,10 @@
 import { WATCHED_GROUPS, type WatchedGroup } from "../../rules/class-groups";
-import type { CallSite } from "../fiber/call-sites";
-import type { OverrideInstance } from "../fiber/scan-overrides";
 import { presence } from "../motion/presence";
+import type { CallSite } from "../overrides/call-sites";
+import type { OverrideInstance } from "../overrides/scan-overrides";
 import { PROPERTY_NAMES, PropertyIcon } from "../shell/property-icons";
+import { attached } from "../view/attached";
+import { view } from "../view/view";
 
 export const CORNER_LENS = "corners";
 
@@ -34,12 +36,7 @@ function summarizeProperties(
   })).filter(({ count, group }) => count > 0 || group === active);
 }
 
-function wheelSideways(
-  strip: HTMLUListElement | null
-): (() => void) | undefined {
-  if (!strip) {
-    return;
-  }
+function wheelSideways(strip: HTMLElement): () => void {
   const onWheel = (event: WheelEvent) => {
     const room = strip.scrollWidth - strip.clientWidth;
     const along = Math.abs(event.deltaY) > Math.abs(event.deltaX);
@@ -56,130 +53,142 @@ function wheelSideways(
   };
 }
 
-function CornerLens({
-  count,
-  isActive,
-  onPress,
-}: {
+interface CornerLensProps {
   count: number;
   isActive: boolean;
   onPress: () => void;
-}) {
-  if (count === 0 && !isActive) {
-    return null;
-  }
-  return (
-    <li ref={presence}>
-      <button
-        aria-pressed={isActive}
-        className="dt-lens"
-        data-idle={count === 0}
-        onClick={onPress}
-        type="button"
-      >
-        <span>Corners</span>
-        <b>{count}</b>
-      </button>
-    </li>
-  );
 }
 
-function PropertyLens({
-  isActive,
-  onPress,
-  summary: { count, group },
-}: {
+const CornerLens = view<CornerLensProps>(
+  "CornerLens",
+  { count: null, isActive: null, onPress: null },
+  (props) => () => {
+    const { count, isActive, onPress } = props;
+    if (count === 0 && !isActive) {
+      return null;
+    }
+    return (
+      <li key={undefined} {...attached(presence)}>
+        <button
+          aria-pressed={isActive}
+          class="dt-lens"
+          data-idle={count === 0}
+          onClick={onPress}
+          type="button"
+        >
+          <span>Corners</span>
+          <b>{count}</b>
+        </button>
+      </li>
+    );
+  }
+);
+
+interface PropertyLensProps {
   isActive: boolean;
   onPress: () => void;
   summary: PropertySummary;
-}) {
-  return (
-    <li ref={presence}>
-      <button
-        aria-pressed={isActive}
-        className="dt-lens"
-        data-idle={count === 0}
-        onClick={onPress}
-        type="button"
-      >
-        <span className="dt-lens-icon">
-          <PropertyIcon group={group} />
-        </span>
-        <span>{PROPERTY_NAMES[group]}</span>
-        <b>{count}</b>
-      </button>
-    </li>
-  );
 }
 
-function AllLens({
-  count,
-  isActive,
-  onPress,
-}: {
+const PropertyLens = view<PropertyLensProps>(
+  "PropertyLens",
+  { isActive: null, onPress: null, summary: null },
+  (props) => () => {
+    const { isActive, onPress, summary } = props;
+    const { count, group } = summary;
+    return (
+      <li key={undefined} {...attached(presence)}>
+        <button
+          aria-pressed={isActive}
+          class="dt-lens"
+          data-idle={count === 0}
+          onClick={onPress}
+          type="button"
+        >
+          <span class="dt-lens-icon">
+            <PropertyIcon group={group} />
+          </span>
+          <span>{PROPERTY_NAMES[group]}</span>
+          <b>{count}</b>
+        </button>
+      </li>
+    );
+  }
+);
+
+interface AllLensProps {
   count: number;
   isActive: boolean;
   onPress: () => void;
-}) {
-  return (
-    <li>
-      <button
-        aria-pressed={isActive}
-        className="dt-lens"
-        onClick={onPress}
-        type="button"
-      >
-        <span>All</span>
-        <b>{count}</b>
-      </button>
-    </li>
-  );
 }
 
-export function PropertyLenses({
-  active,
-  corners,
-  onFilter,
-  sites,
-}: {
+const AllLens = view<AllLensProps>(
+  "AllLens",
+  { count: null, isActive: null, onPress: null },
+  (props) => () => {
+    const { count, isActive, onPress } = props;
+    return (
+      <li>
+        <button
+          aria-pressed={isActive}
+          class="dt-lens"
+          onClick={onPress}
+          type="button"
+        >
+          <span>All</span>
+          <b>{count}</b>
+        </button>
+      </li>
+    );
+  }
+);
+
+interface PropertyLensesProps {
   active: Lens | null;
   corners: number;
   onFilter: (lens: Lens | null) => void;
   sites: CallSite[];
-}) {
-  const summaries = summarizeProperties(sites, active);
-  return (
-    <div className="dt-lenses" ref={presence}>
-      <ul
-        aria-label="Filter overrides"
-        className="dt-lens-strip"
-        ref={wheelSideways}
-      >
-        <AllLens
-          count={sites.length + corners}
-          isActive={active === null}
-          onPress={() => {
-            onFilter(null);
-          }}
-        />
-        {summaries.map((summary) => (
-          <PropertyLens
-            isActive={summary.group === active}
-            key={summary.group}
-            onPress={() => {
-              onFilter(summary.group);
-            }}
-            summary={summary}
-          />
-        ))}
-        <CornerLens
-          count={corners}
-          isActive={active === CORNER_LENS}
-          onPress={() => {
-            onFilter(CORNER_LENS);
-          }}
-        />
-      </ul>
-    </div>
-  );
 }
+
+export const PropertyLenses = view<PropertyLensesProps>(
+  "PropertyLenses",
+  { active: null, corners: null, onFilter: null, sites: null },
+  (props) => () => {
+    const { active, corners, onFilter, sites } = props;
+    const summaries = summarizeProperties(sites, active);
+    return (
+      <div class="dt-lenses" {...attached(presence)}>
+        <ul
+          aria-label="Filter overrides"
+          class="dt-lens-strip"
+          {...attached(wheelSideways)}
+        >
+          <AllLens
+            count={sites.length + corners}
+            isActive={active === null}
+            onPress={() => {
+              onFilter(null);
+            }}
+          />
+          {summaries.map((summary) => (
+            <PropertyLens
+              isActive={summary.group === active}
+              key={summary.group}
+              onPress={() => {
+                onFilter(summary.group);
+              }}
+              summary={summary}
+            />
+          ))}
+          <CornerLens
+            count={corners}
+            isActive={active === CORNER_LENS}
+            onPress={() => {
+              onFilter(CORNER_LENS);
+            }}
+          />
+        </ul>
+      </div>
+    );
+  }
+);

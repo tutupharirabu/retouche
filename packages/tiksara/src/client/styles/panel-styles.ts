@@ -20,24 +20,22 @@ export const PANEL_STYLES = `
 .dt-well {
   --well-pad: 3px;
   position: relative; display: flex; align-items: center; gap: 2px; padding: var(--well-pad);
-  border-radius: var(--rt-pill); background: var(--rt-bg-pressed); box-shadow: var(--rt-well);
+  border-radius: calc(var(--rt-radius-xs) + var(--well-pad)); background: var(--rt-bg-hover); box-shadow: var(--rt-well);
 }
 .dt-island { grid-column: 2; }
 .dt-island:empty { display: none; }
 .dt-tab {
-  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--rt-pill);
-  color: var(--rt-text-muted); font-size: 13px; font-weight: 500;
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border-radius: var(--rt-radius-xs);
+  color: var(--rt-text-muted); font-size: var(--rt-type-small); font-weight: var(--rt-weight-medium);
   transition: color 160ms var(--rt-ease);
 }
 .dt-tab[aria-pressed="true"] { color: var(--rt-text); }
 .dt-tab-glide { position: absolute; inset: 0; pointer-events: none; filter: var(--rt-tab-lift); }
-/* The pill grows past the well by --overhang, so it reads as resting on the track rather than sunk into it.
+/* The knob is a raised object resting in the well: the selected tab's exact box, a soft edge, no outline.
    It moves by its edges, not a clip, so the inset highlight bends with its rounded corners. */
 .dt-tab-glide > span {
-  --overhang: 2px;
-  position: absolute; inset-block: calc(-1 * var(--overhang));
-  left: calc(var(--from, 50%) - var(--well-pad) - var(--overhang)); right: calc(var(--to, 50%) - var(--well-pad) - var(--overhang));
-  border-radius: var(--rt-pill); background: var(--rt-tab); box-shadow: var(--rt-tab-edge);
+  position: absolute; inset-block: var(--well-pad); left: var(--from, 50%); right: var(--to, 50%);
+  border-radius: var(--rt-radius-xs); background: var(--rt-tab); box-shadow: var(--rt-tab-edge);
 }
 .dt-tab-glide[data-shown="false"] { opacity: 0; }
 .dt-tab-glide[data-ready="true"] > span { transition: left 260ms var(--rt-ease-spring), right 260ms var(--rt-ease-spring); }
@@ -48,7 +46,7 @@ export const PANEL_STYLES = `
 .dt-crumb-trail > * { grid-area: 1 / 1; }
 .dt-back {
   display: flex; justify-self: stretch; align-items: center; height: var(--hit); padding-left: 4px;
-  border-radius: var(--rt-pill); color: var(--rt-text-muted);
+  border-radius: var(--rt-radius-row); color: var(--rt-text-muted);
   transition: color 160ms var(--rt-ease); animation: dt-back-in 240ms var(--rt-ease-morph) backwards;
 }
 .dt-back svg { width: 17px; height: 17px; }
@@ -56,7 +54,7 @@ export const PANEL_STYLES = `
 .dt-head .dt-crumb > [data-ghost="leaving"] { opacity: 0; translate: none; transition: opacity 120ms var(--rt-ease-exit); }
 .dt-head .dt-crumb-trail > [data-ghost="leaving"] { opacity: 0; translate: 10px 0; transition: opacity 120ms var(--rt-ease-exit), translate 180ms var(--rt-ease-morph); }
 .dt-title {
-  min-width: 0; margin: 0; padding: 0 8px 0 var(--indent); overflow: hidden; font-size: 13px; font-weight: 600;
+  min-width: 0; margin: 0; padding: 0 8px 0 var(--indent); overflow: hidden; font-size: var(--rt-type-small); font-weight: var(--rt-weight-strong);
   font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
   translate: calc(-1 * var(--indent)) 0;
   transition: translate 180ms var(--rt-ease-morph), color 160ms var(--rt-ease);
@@ -84,17 +82,18 @@ export const PANEL_STYLES = `
 }
 .dt-lens {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px;
-  border-radius: var(--rt-pill); color: var(--rt-text-muted);
-  font-size: 12px; font-weight: 500; line-height: 16px;
+  border-radius: var(--rt-radius-xs); color: var(--rt-text-muted);
+  font-size: var(--rt-type-caption); font-weight: var(--rt-weight-medium); line-height: 16px;
   transition: background-color 120ms var(--rt-ease), color 120ms var(--rt-ease);
 }
 .dt-lens:not(:has(.dt-lens-icon)) { padding-left: 10px; }
 .dt-lens-icon { display: inline-flex; color: var(--rt-text-faint); }
 .dt-lens-icon svg { width: 14px; height: 14px; }
-.dt-lens b { color: var(--rt-text-faint); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.dt-lens b { color: var(--rt-text-faint); font-weight: var(--rt-weight-medium); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .dt-lens[data-idle="true"] { opacity: .5; }
-.dt-lens[aria-pressed="true"] { background: var(--rt-tab); box-shadow: var(--rt-tab-raise); color: var(--rt-text); opacity: 1; }
-.dt-lens[aria-pressed="true"] :is(.dt-lens-icon, b) { color: inherit; }
+.dt-lens[aria-pressed="true"] { background: var(--rt-primary); color: var(--rt-primary-text); opacity: 1; }
+.dt-lens[aria-pressed="true"] .dt-lens-icon { color: inherit; }
+.dt-lens[aria-pressed="true"] b { color: color-mix(in srgb, var(--rt-primary-text) 66%, transparent); }
 
 .dt-body {
   --gap: 14px; --pad-top: 4px; --pad-bottom: 16px;
@@ -160,7 +159,7 @@ ${CASCADE_ORDER}
 }
 @keyframes dt-cascade { from { opacity: 0; translate: var(--cascade-from); } }
 
-.dt-group { display: flex; align-items: baseline; gap: 6px; margin: 0 0 4px; padding: 0 10px; color: var(--rt-text-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
+.dt-group { display: flex; align-items: baseline; gap: 6px; margin: 0 0 4px; padding: 0 10px; color: var(--rt-text-muted); font-size: var(--rt-type-caption); font-weight: var(--rt-weight-medium); line-height: 16px; }
 .dt-group-count { color: var(--rt-text-faint); font-variant-numeric: tabular-nums; }
 .dt-list { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
 .dt-row {

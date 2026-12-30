@@ -1,14 +1,7 @@
-import "../../testing/instrument";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  screen,
-  within,
-} from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { UNDO_MS } from "../../shell/undo/use-undo-window";
+import { act, cleanup, fireEvent, screen, within } from "../../testing/dom";
 import {
   clickOn,
   focusedIn,
@@ -26,10 +19,10 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-function writeNote(panel: HTMLElement, text: string): void {
+async function writeNote(panel: HTMLElement, text: string): Promise<void> {
   const field = within(within(panel).getByRole("form")).getByRole("textbox");
-  fireEvent.change(field, { target: { value: text } });
-  fireEvent.keyDown(field, { key: "Enter" });
+  await fireEvent.change(field, { target: { value: text } });
+  await fireEvent.keyDown(field, { key: "Enter" });
 }
 
 const marker = (panel: HTMLElement) =>
@@ -42,10 +35,10 @@ const button = (panel: HTMLElement, name: RegExp) =>
   );
 
 async function pageWithNote(): Promise<HTMLElement> {
-  const { layer, panel } = await startPicking(<Page />);
-  clickOn(layer, screen.getByText("Pricing"));
-  writeNote(panel, "Too loud");
-  fireEvent.keyDown(layer, { key: "Escape" });
+  const { layer, panel } = await startPicking(() => <Page />);
+  await clickOn(layer, screen.getByText("Pricing"));
+  await writeNote(panel, "Too loud");
+  await fireEvent.keyDown(layer, { key: "Escape" });
   return panel;
 }
 
@@ -67,11 +60,11 @@ async function wait(ms: number): Promise<void> {
 describe("taking back a removed note", () => {
   it("brings back a note saved empty", async () => {
     const panel = await pageWithNote();
-    fireEvent.click(marker(panel) ?? panel);
-    writeNote(panel, "");
+    await fireEvent.click(marker(panel) ?? panel);
+    await writeNote(panel, "");
     expect(marker(panel)).toBeNull();
 
-    fireEvent.click(button(panel, /undo/i));
+    await fireEvent.click(button(panel, /undo/i));
 
     expect(marker(panel)).toBeTruthy();
   });
@@ -80,11 +73,11 @@ describe("taking back a removed note", () => {
     const panel = await pageWithNote();
     const clear = button(panel, /clear/i);
     clear.focus();
-    fireEvent.click(clear);
+    await fireEvent.click(clear);
     const undo = button(panel, /undo/i);
     expect(focusedIn(panel)).toBe(undo);
 
-    fireEvent.click(undo);
+    await fireEvent.click(undo);
 
     expect(focusedIn(panel)).toBe(button(panel, /copy all/i));
   });
@@ -92,7 +85,7 @@ describe("taking back a removed note", () => {
   it("keeps offering the undo while the keyboard is on it", async () => {
     const panel = await pageWithNote();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    fireEvent.click(button(panel, /clear/i));
+    await fireEvent.click(button(panel, /clear/i));
     const undo = button(panel, /undo/i);
     tabTo(undo);
 

@@ -1,5 +1,3 @@
-import type { RefCallback } from "react";
-
 import { matchesHotkey } from "./picker/aim/keyboard";
 import { plainKeys } from "./shell/portal/plain-keys";
 import type { LayerState } from "./use-layer-state";
@@ -9,9 +7,11 @@ const STEPS = [
   { delta: -1, key: "k" },
 ];
 
-export function layerKeys(state: LayerState): RefCallback<HTMLElement> {
+export function layerKeys(
+  state: () => LayerState
+): (root: HTMLElement) => () => void {
   return plainKeys((event) => {
-    const { navigation, picker, selection } = state;
+    const { navigation, picker, selection } = state();
     const step = STEPS.find(({ key }) => matchesHotkey(event, key));
     const isEscape = event.key === "Escape";
     if (isEscape && picker.isActive) {
@@ -28,7 +28,7 @@ export function layerKeys(state: LayerState): RefCallback<HTMLElement> {
     } else if (step === undefined || navigation.isVoice) {
       return false;
     } else {
-      state.stepBy(step.delta);
+      state().stepBy(step.delta);
     }
     return true;
   });

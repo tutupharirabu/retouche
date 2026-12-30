@@ -1,61 +1,73 @@
-import { type HTMLAttributes, useEffect, useState } from "react";
+import { type ComputedRef, computed, shallowRef } from "vue";
 
-import { useLatestEvent } from "../../use-latest-event";
+import { afterRender } from "../../view/after-render";
 
 export const UNDO_MS = 6000;
 
-// Time stops while the pointer or the keyboard is on the undo, so reaching for it never loses it.
-type Holders = Required<
-  Pick<
-    HTMLAttributes<HTMLElement>,
-    "onBlur" | "onFocus" | "onPointerEnter" | "onPointerLeave"
-  >
->;
+interface Holders {
+  onFocusin: (event: FocusEvent) => void;
+  onFocusout: (event: FocusEvent) => void;
+  onPointerenter: () => void;
+  onPointerleave: () => void;
+}
 
 interface Hold {
   holders: Holders;
-  isHeld: boolean;
+  isHeld: ComputedRef<boolean>;
 }
 
+// Time stops while the pointer or the keyboard is on the undo, so reaching for it never loses it.
 function useHold(): Hold {
-  const [isPointed, setIsPointed] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
-  return {
-    holders: {
-      onBlur: (event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setIsFocused(false);
-        }
-      },
-      onFocus: (event) => {
-        setIsFocused(event.target.matches(":focus-visible"));
-      },
-      onPointerEnter: () => {
-        setIsPointed(true);
-      },
-      onPointerLeave: () => {
-        setIsPointed(false);
-      },
+  const isPointed = shallowRef(false);
+  const isFocused = shallowRef(false);
+  const holders: Holders = {
+    onFocusin: (event) => {
+      isFocused.value =
+        event.target instanceof Element &&
+        event.target.matches(":focus-visible");
     },
-    isHeld: isPointed || isFocused,
+    onFocusout: (event) => {
+      const current = event.currentTarget;
+      const next = event.relatedTarget;
+      if (
+        !(current instanceof Node) ||
+        !(next instanceof Node) ||
+        !current.contains(next)
+      ) {
+        isFocused.value = false;
+      }
+    },
+    onPointerenter: () => {
+      isPointed.value = true;
+    },
+    onPointerleave: () => {
+      isPointed.value = false;
+    },
   };
+  const isHeld = computed(() => isPointed.value || isFocused.value);
+  return { holders, isHeld };
 }
 
 // `offered` is what the undo would bring back, null when there is none: offering something else starts over.
 export function useUndoWindow(
-  offered: string | readonly object[] | null,
+  offered: () => string | readonly object[] | null,
   onExpire: () => void
-): Holders {
+): ComputedRef<Holders> {
   const { holders, isHeld } = useHold();
-  const expire = useLatestEvent(onExpire);
-  useEffect(() => {
-    if (offered === null || isHeld) {
-      return;
+  afterRender(
+    (): [string | readonly object[] | null, boolean] => [
+      offered(),
+      isHeld.value,
+    ],
+    ([value, held]) => {
+      if (value === null || held) {
+        return;
+      }
+      const timer = window.setTimeout(onExpire, UNDO_MS);
+      return () => {
+        window.clearTimeout(timer);
+      };
     }
-    const timer = window.setTimeout(expire, UNDO_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [expire, offered, isHeld]);
-  return holders;
+  );
+  return computed(() => holders);
 }

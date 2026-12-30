@@ -1,6 +1,9 @@
-import "../../testing/instrument";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { shallowRef, type VNode } from "vue";
+
+import Layer from "../../layer";
 import {
   cleanup,
   fireEvent,
@@ -8,92 +11,88 @@ import {
   screen,
   waitFor,
   within,
-} from "@testing-library/react";
-import {
-  Profiler,
-  type ProfilerOnRenderCallback,
-  type ReactNode,
-  useState,
-} from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-
-import Layer from "../../layer";
+} from "../../testing/dom";
 import { config, openButton, overlay } from "../../testing/layer-page";
+import { view } from "../../view/view";
 
 const SETTLED_MS = 500;
 
-function Text({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <span className={`text-sm font-normal ${className ?? ""}`.trim()}>
-      {children}
-    </span>
-  );
+let pageRender = vi.fn<() => void>();
+
+function notePageRender(): void {
+  pageRender();
 }
 
-function Storefront() {
-  const [headline, setHeadline] = useState("text-lg");
-  return (
-    <>
-      <button
-        onClick={() => {
-          setHeadline("text-xl");
-        }}
-        type="button"
-      >
-        Enlarge
-      </button>
-      <Text className={headline}>Pricing</Text>
-      <Text className="font-bold">Plans</Text>
-    </>
-  );
-}
+const Text = view("Text", {}, (_props, { slots }) => () => (
+  <span class="text-sm font-normal">{slots.default?.()}</span>
+));
+
+const Storefront = view("Storefront", {}, () => {
+  const headline = shallowRef("text-lg");
+  return () => {
+    notePageRender();
+    return (
+      <>
+        <button
+          onClick={() => {
+            headline.value = "text-xl";
+          }}
+          type="button"
+        >
+          Enlarge
+        </button>
+        <Text class={headline.value}>Pricing</Text>
+        <Text class="font-bold">Plans</Text>
+      </>
+    );
+  };
+});
 
 function Catalog() {
+  notePageRender();
   return (
     <>
-      <Text className="text-lg">Pricing</Text>
-      <Text className="text-xl">Plans</Text>
-      <Text className="text-xs">Billing</Text>
-      <Text className="font-bold">Support</Text>
-      <Text className="font-light">Careers</Text>
-      <Text className="font-semibold">Status</Text>
+      <Text class="text-lg">Pricing</Text>
+      <Text class="text-xl">Plans</Text>
+      <Text class="text-xs">Billing</Text>
+      <Text class="font-bold">Support</Text>
+      <Text class="font-light">Careers</Text>
+      <Text class="font-semibold">Status</Text>
     </>
   );
 }
 
 function NestedHeadline() {
+  notePageRender();
   return (
-    <Text className="text-lg">
-      Pricing <Text className="font-bold">Plans</Text>
+    <Text class="text-lg">
+      Pricing <Text class="font-bold">Plans</Text>
     </Text>
   );
 }
 
 function PlanNames() {
-  return ["Starter", "Team", "Scale"].map((plan) => (
-    <Text className="text-lg" key={plan}>
-      {plan}
-    </Text>
-  ));
-}
-
-function renderPage(page: ReactNode) {
-  const onPageRender = vi.fn<ProfilerOnRenderCallback>();
-  render(
+  notePageRender();
+  return (
     <>
-      <Profiler id="page" onRender={onPageRender}>
-        {page}
-      </Profiler>
-      <Layer config={config} />
+      {["Starter", "Team", "Scale"].map((plan) => (
+        <Text class="text-lg" key={plan}>
+          {plan}
+        </Text>
+      ))}
     </>
   );
-  return onPageRender;
+}
+
+function renderPage(page: VNode) {
+  pageRender = vi.fn<() => void>();
+  render(() => (
+    <>
+      {page}
+      <Layer config={config} />
+    </>
+  ));
+  return pageRender;
 }
 
 async function overlayCounting(sites: number): Promise<HTMLElement> {
@@ -128,7 +127,7 @@ describe("the panel while it is closed", () => {
     const onPageRender = renderPage(<Storefront />);
     await overlayCounting(2);
 
-    fireEvent.click(screen.getByRole("button", { name: "Enlarge" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Enlarge" }));
     await delay(SETTLED_MS);
 
     expect(onPageRender).toHaveBeenCalledTimes(2);
@@ -137,16 +136,18 @@ describe("the panel while it is closed", () => {
   it("leaves the page alone when the app changes the inspected override", async () => {
     const onPageRender = renderPage(<Storefront />);
     const panel = await overlayCounting(2);
-    fireEvent.click(openButton(panel));
-    fireEvent.click(
+    await fireEvent.click(openButton(panel));
+    await fireEvent.click(
       await within(panel).findByRole("button", { name: /Pricing/ })
     );
     await within(panel).findByRole("list", { name: /propert/i });
     await delay(SETTLED_MS);
-    fireEvent.click(within(panel).getByRole("button", { name: /close/i }));
+    await fireEvent.click(
+      within(panel).getByRole("button", { name: /close/i })
+    );
     const rendersWhenClosed = onPageRender.mock.calls.length;
 
-    fireEvent.click(screen.getByRole("button", { name: "Enlarge" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Enlarge" }));
     await delay(SETTLED_MS);
 
     expect(onPageRender).toHaveBeenCalledTimes(rendersWhenClosed + 1);
@@ -158,7 +159,7 @@ describe("opening the overrides list", () => {
     const onPageRender = renderPage(<Catalog />);
     const panel = await overlayCounting(6);
 
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     const replaced = await Promise.all(
       [
         ["Pricing", "text-sm"],
@@ -177,14 +178,14 @@ describe("opening the overrides list", () => {
     await delay(SETTLED_MS);
 
     expect(replaced).toHaveLength(6);
-    expect(onPageRender).toHaveBeenCalledTimes(3);
+    expect(onPageRender).toHaveBeenCalledOnce();
   });
 
   it("shows what each nested override replaces", async () => {
     renderPage(<NestedHeadline />);
     const panel = await overlayCounting(2);
 
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     const outer = await within(panel).findByRole("button", {
       name: /Pricing/,
     });
@@ -203,7 +204,7 @@ describe("opening the overrides list", () => {
     renderPage(<PlanNames />);
     const panel = await overlayCounting(1);
 
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
 
     await expect(
       within(panel).findByRole("button", { name: /Starter.*3 elements/ })
@@ -215,17 +216,17 @@ describe("returning to the overrides list", () => {
   it("remembers what each row replaces after inspecting one", async () => {
     const onPageRender = renderPage(<Catalog />);
     const panel = await overlayCounting(6);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     const pricing = await within(panel).findByRole("button", {
       name: /Pricing/,
     });
     await within(pricing).findByText("text-sm");
-    fireEvent.click(pricing);
+    await fireEvent.click(pricing);
     await within(panel).findByRole("list", { name: /propert/i });
     await delay(SETTLED_MS);
     const rendersWhileInspecting = onPageRender.mock.calls.length;
 
-    fireEvent.click(within(panel).getByRole("button", { name: /back/i }));
+    await fireEvent.click(within(panel).getByRole("button", { name: /back/i }));
     const row = await within(panel).findByRole("button", { name: /Status/ });
     await within(row).findByText("font-normal");
     await delay(SETTLED_MS);
@@ -237,14 +238,14 @@ describe("returning to the overrides list", () => {
 describe("a page without overrides", () => {
   it("counts the watched components instead of naming each one", async () => {
     const watched = ["Badge", "Button", "Card", "Dialog", "Text"];
-    render(
+    render(() => (
       <>
         <Text>Pricing</Text>
         <Layer config={{ components: watched }} />
       </>
-    );
+    ));
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
 
     await within(panel).findByText(/5 components/);
 

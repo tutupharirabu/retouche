@@ -16,7 +16,7 @@ import { z } from "zod";
 const PACKAGE = resolve("packages/tiksara");
 const TARBALL = join(PACKAGE, "tiksara.tgz");
 // The oldest versions the package accepts: an import of a newer API fails here.
-const PEERS = ["react@19.0.0", "react-dom@19.0.0", "vite@5.0.0"];
+const PEERS = ["vue@3.5.0", "vite@5.0.0"];
 const MODULE_FILE = /\.c?js$/u;
 const BUNDLED_MODULE =
   /node_modules\/\.bun\/(?<name>[^/\s]+?)@(?<version>\d[^/+\s]*)/gu;
@@ -62,27 +62,6 @@ function noticeProblems(installed: string): string[] {
     .map((row) => `THIRD-PARTY-NOTICES.md: no row starts with ${row}`);
 }
 
-const CHUNK_IMPORT = /(?:from|import)\s*\(?"\.\/(?<file>[^"]+)"/gu;
-
-function chunksFrom(dist: string, entry: string): Set<string> {
-  const reached = new Set([entry]);
-  for (const file of reached) {
-    const code = readFileSync(join(dist, file), "utf-8");
-    for (const [, imported = ""] of code.matchAll(CHUNK_IMPORT)) {
-      reached.add(imported);
-    }
-  }
-  return reached;
-}
-
-/** Importing bippy installs React's DevTools hook, which a deployed site must never get. */
-function liveProblems(installed: string): string[] {
-  const dist = join(installed, "dist");
-  return [...chunksFrom(dist, "live.js")]
-    .filter((file) => readFileSync(join(dist, file), "utf-8").includes("bippy"))
-    .map((file) => `tiksara/live reaches bippy, in ${file}`);
-}
-
 function checkInstalled(app: string): string[] {
   const { name } = manifestSchema.parse(
     JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf-8"))
@@ -115,7 +94,6 @@ function checkInstalled(app: string): string[] {
     ...entries
       .filter(({ types }) => !existsSync(join(installed, types)))
       .map(({ path, types }) => `${path}: no types at ${types}`),
-    ...liveProblems(installed),
     ...noticeProblems(installed),
   ];
 }

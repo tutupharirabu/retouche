@@ -1,60 +1,67 @@
 import { presence } from "../motion/presence";
 import { focusNeighbourRow } from "../panel/list/row-keys";
+import { attached } from "../view/attached";
+import { view } from "../view/view";
 import { keyOf, pairOf, placementOf, wantOf } from "./corner-text";
 import type { CornerFinding } from "./measure/measure-corners";
 
-function CornerRow({
-  finding,
-  onInspect,
-}: {
+interface CornerRowProps {
   finding: CornerFinding;
   onInspect: (element: Element) => void;
-}) {
-  return (
-    <button
-      className="dt-row"
-      onClick={() => {
-        onInspect(finding.element);
-      }}
-      onKeyDown={focusNeighbourRow}
-      type="button"
-    >
-      <span className="dt-row-text">{pairOf(finding)}</span>
-      <span className="dt-row-props">
-        <span className="dt-row-names">{placementOf(finding)}</span>
-      </span>
-      <span className="dt-row-change">
-        <mark data-change="added">{wantOf(finding)}</mark>
-      </span>
-    </button>
-  );
 }
 
-export function CornerRows({
-  corners,
-  isCounted,
-  onInspect,
-}: {
+const CornerRow = view<CornerRowProps>(
+  "CornerRow",
+  { finding: null, onInspect: null },
+  (props) => () => (
+    <button
+      class="dt-row"
+      onClick={() => {
+        props.onInspect(props.finding.element);
+      }}
+      onKeydown={focusNeighbourRow}
+      type="button"
+    >
+      <span class="dt-row-text">{pairOf(props.finding)}</span>
+      <span class="dt-row-props">
+        <span class="dt-row-names">{placementOf(props.finding)}</span>
+      </span>
+      <span class="dt-row-change">
+        <mark data-change="added">{wantOf(props.finding)}</mark>
+      </span>
+    </button>
+  )
+);
+
+interface CornerRowsProps {
   corners: CornerFinding[];
   isCounted: boolean;
   onInspect: (element: Element) => void;
-}) {
-  if (corners.length === 0) {
-    return null;
-  }
-  return (
-    <section aria-label="Corners" ref={presence}>
-      <h3 className="dt-group">
-        Corners
-        {isCounted && <span className="dt-group-count">{corners.length}</span>}
-      </h3>
-      <ul className="dt-list">
-        {corners.map((finding) => (
-          <li key={keyOf(finding)} ref={presence}>
-            <CornerRow finding={finding} onInspect={onInspect} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
 }
+
+export const CornerRows = view<CornerRowsProps>(
+  "CornerRows",
+  { corners: null, isCounted: null, onInspect: null },
+  (props) => () => {
+    if (props.corners.length === 0) {
+      return null;
+    }
+    return (
+      <section aria-label="Corners" {...attached(presence)}>
+        <h3 class="dt-group">
+          Corners
+          {props.isCounted && (
+            <span class="dt-group-count">{props.corners.length}</span>
+          )}
+        </h3>
+        <ul class="dt-list">
+          {props.corners.map((finding) => (
+            <li key={keyOf(finding)} {...attached(presence)}>
+              <CornerRow finding={finding} onInspect={props.onInspect} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+);

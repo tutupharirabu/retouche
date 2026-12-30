@@ -1,5 +1,6 @@
 import type { EditorId } from "../../../../protocol";
 import { reviewItems } from "../../../../voice/review-items";
+import { view } from "../../../view/view";
 import { useReviewCopy } from "../../feedback/copy/use-review-copy";
 import { Conversation } from "../../feedback/feedback-list";
 import { PHASE_TRAITS, type Voice } from "../../voice";
@@ -28,44 +29,58 @@ function writingNews({ analysis, session }: Voice): string {
   return count > 0 ? counted(count, "feedback item") : "";
 }
 
-export function VoiceView({
-  editor,
-  voice,
-}: {
+interface VoiceViewProps {
   editor: EditorId | null;
   voice: Voice;
-}) {
-  const copier = useReviewCopy(voice);
-  const { followed, phase, session } = voice;
-  const { isUnderway } = PHASE_TRAITS[phase];
-  const run = session && writtenRun(session);
-  return (
-    <SessionFrame
-      copy={
-        session && (
-          <CopyFeedback
-            copier={copier}
-            follow={followed}
-            items={reviewItems(session)}
-            voice={voice}
-          />
-        )
-      }
-      news={writingNews(voice)}
-      phase={phase}
-      start={showsStart(voice) ? <VoiceStart keeps={DEV_KEEPS} /> : null}
-    >
-      <Conversation
-        copier={copier}
-        editor={editor}
-        follow={followed}
-        tail={isUnderway ? <VoiceRecording voice={voice} /> : null}
-        voice={voice}
-        written={run && <WrittenRunLine run={run} />}
-      />
-      <div className="dt-voice-params">
-        <AnalysisLine voice={voice} />
-      </div>
-    </SessionFrame>
-  );
 }
+
+export const VoiceView = view<VoiceViewProps>(
+  "VoiceView",
+  { editor: null, voice: null },
+  (props) => {
+    const copier = useReviewCopy(() => props.voice);
+    return () => {
+      const { editor, voice } = props;
+      const { followed, phase, session } = voice;
+      const { isUnderway } = PHASE_TRAITS[phase];
+      const run = session && writtenRun(session);
+      return (
+        <SessionFrame
+          copy={
+            session
+              ? () => (
+                  <CopyFeedback
+                    copier={copier.value}
+                    follow={followed}
+                    items={reviewItems(session)}
+                    voice={voice}
+                  />
+                )
+              : undefined
+          }
+          news={writingNews(voice)}
+          phase={phase}
+          start={
+            showsStart(voice)
+              ? () => <VoiceStart keeps={DEV_KEEPS} />
+              : undefined
+          }
+        >
+          <Conversation
+            copier={copier.value}
+            editor={editor}
+            follow={followed}
+            tail={
+              isUnderway ? () => <VoiceRecording voice={voice} /> : undefined
+            }
+            voice={voice}
+            written={run ? () => <WrittenRunLine run={run} /> : undefined}
+          />
+          <div class="dt-voice-params">
+            <AnalysisLine voice={voice} />
+          </div>
+        </SessionFrame>
+      );
+    };
+  }
+);

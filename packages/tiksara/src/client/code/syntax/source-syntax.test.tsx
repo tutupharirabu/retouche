@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { SourceFile } from "../../../protocol";
+import { render, screen } from "../../testing/dom";
 import { type CodeMarks, readSource } from "../source-reading";
 import { SourceView } from "../source-view";
 
@@ -36,10 +36,8 @@ const MARKS: CodeMarks = {
 };
 
 function showSource(file: SourceFile = FILE) {
-  render(<SourceView marks={MARKS} reading={readSource(file, MARKS)} />);
+  render(() => <SourceView marks={MARKS} reading={readSource(file, MARKS)} />);
 }
-
-afterEach(cleanup);
 
 describe("source code in the inspector", () => {
   it("keeps reading a string that opened above the lines shown", () => {
@@ -65,7 +63,9 @@ describe("source code in the inspector", () => {
       ...FILE,
       code: CODE.replace(MARKED_LINE, '    <Txt fz="sm" title="Size">'),
     };
-    render(<SourceView marks={marks} reading={readSource(file, marks)} />);
+    render(() => (
+      <SourceView marks={marks} reading={readSource(file, marks)} />
+    ));
 
     expect(screen.getByText("fz").tagName).toBe("MARK");
   });

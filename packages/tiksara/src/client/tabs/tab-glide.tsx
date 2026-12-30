@@ -1,4 +1,7 @@
-import { useLayoutEffect, useRef } from "react";
+import { shallowRef } from "vue";
+
+import { afterRender } from "../view/after-render";
+import { view } from "../view/view";
 
 function glideTo(glide: HTMLElement): void {
   const well = glide.parentElement;
@@ -13,43 +16,51 @@ function glideTo(glide: HTMLElement): void {
 }
 
 function useGlide() {
-  const glideRef = useRef<HTMLSpanElement>(null);
+  const glideRef = shallowRef<HTMLSpanElement | null>(null);
 
-  useLayoutEffect(() => {
-    const glide = glideRef.current;
-    const well = glide?.parentElement;
-    if (!(glide && well)) {
-      return;
+  afterRender(
+    () => [],
+    () => {
+      const glide = glideRef.value;
+      const well = glide?.parentElement;
+      if (!(glide && well)) {
+        return;
+      }
+      const follow = () => {
+        glideTo(glide);
+      };
+      follow();
+      const pressed = new MutationObserver(follow);
+      pressed.observe(well, {
+        attributeFilter: ["aria-pressed"],
+        subtree: true,
+      });
+      const sized =
+        typeof ResizeObserver === "undefined"
+          ? null
+          : new ResizeObserver(follow);
+      for (const child of well.children) {
+        sized?.observe(child);
+      }
+      const frame = requestAnimationFrame(() => {
+        glide.dataset.ready = "true";
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+        pressed.disconnect();
+        sized?.disconnect();
+      };
     }
-    const follow = () => {
-      glideTo(glide);
-    };
-    follow();
-    const pressed = new MutationObserver(follow);
-    pressed.observe(well, { attributeFilter: ["aria-pressed"], subtree: true });
-    const sized =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(follow);
-    for (const child of well.children) {
-      sized?.observe(child);
-    }
-    const frame = requestAnimationFrame(() => {
-      glide.dataset.ready = "true";
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      pressed.disconnect();
-      sized?.disconnect();
-    };
-  }, []);
+  );
 
   return glideRef;
 }
 
-export function TabGlide() {
+export const TabGlide = view<Record<string, never>>("TabGlide", {}, () => {
   const glideRef = useGlide();
-  return (
-    <span aria-hidden="true" className="dt-tab-glide" ref={glideRef}>
+  return () => (
+    <span aria-hidden="true" class="dt-tab-glide" ref={glideRef}>
       <span />
     </span>
   );
-}
+});

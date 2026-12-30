@@ -1,4 +1,3 @@
-import "../../testing/instrument";
 import { describe, expect, it, vi } from "vitest";
 
 import {

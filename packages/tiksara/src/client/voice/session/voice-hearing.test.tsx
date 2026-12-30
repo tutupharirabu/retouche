@@ -1,5 +1,3 @@
-import "../../testing/instrument";
-import { act, cleanup } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
@@ -9,6 +7,7 @@ import {
   voiceAnalysisRequestSchema,
 } from "../../../protocol";
 import { voiceKeyRequestSchema } from "../../../voice/transcription-wire";
+import { act, cleanup } from "../../testing/dom";
 import {
   browseWith,
   finishInstalling,

@@ -1,11 +1,9 @@
-import "../../testing/instrument";
-import { cleanup } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { isAnyoneListening, listening } from "./testing/voice-browser";
+import { cleanup } from "../../testing/dom";
+import { listening } from "./testing/voice-browser";
 import {
   press,
-  refreshCode,
   setUpVoicePage,
   showVoicePage,
   startRecording,
@@ -31,17 +29,6 @@ async function reviewThenLoseIt(): Promise<void> {
 }
 
 describe("a new recording over a review the page could not bring back", () => {
-  it("goes back to the start, not to that review, when the overlay's code refreshes before a word", async () => {
-    await reviewThenLoseIt();
-    await press(() => {
-      voice().actions.start();
-    });
-    await wait(500);
-    await refreshCode();
-
-    expect(voice()).toMatchObject({ phase: "idle", session: null });
-  });
-
   it("is the session a reload brings back once something is said", async () => {
     await reviewThenLoseIt();
     await press(() => {
@@ -55,18 +42,5 @@ describe("a new recording over a review the page could not bring back", () => {
 
     expect(voice().session?.id).toBe("session-2");
     expect(voice().session?.passages).toHaveLength(1);
-  });
-});
-
-describe("refreshing the overlay's code while recording", () => {
-  it("keeps recording the same session", async () => {
-    await startRecording();
-    listening().conclude("the header is cramped");
-    await wait(1500);
-    await refreshCode();
-
-    expect(voice().phase).toBe("recording");
-    expect(isAnyoneListening()).toBeTruthy();
-    expect(voice().session?.id).toBe("session-1");
   });
 });

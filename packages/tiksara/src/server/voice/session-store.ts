@@ -1,7 +1,6 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { isDeepStrictEqual } from "node:util";
 
 import {
   VOICE_ID,
@@ -48,26 +47,6 @@ function dayAndTime(date: Date): string {
 
 function sessionId(now: Date): string {
   return `${dayAndTime(now)}-${randomBytes(2).toString("hex")}`;
-}
-
-const LIVE_NAME = /-live-[0-9a-f]{12}$/;
-
-/** Whether folder `name` holds a session recorded in production. No other session's id has this shape. */
-export function isLiveName(name: string): boolean {
-  return LIVE_NAME.test(name);
-}
-
-// Made from the key, never from the id the page sent: that one could be a development session's.
-function liveSuffix(key: string): string {
-  return `-live-${createHash("sha256").update(key).digest("hex").slice(0, 12)}`;
-}
-
-async function liveSessionId(
-  base: string,
-  key: string
-): Promise<string | undefined> {
-  const names = await readdir(base).catch((): string[] => []);
-  return names.find((name) => name.endsWith(liveSuffix(key)));
 }
 
 function blankSession(
@@ -181,48 +160,6 @@ export class SessionFiles implements SessionStore {
       JSON.stringify(session)
     );
     return session;
-  }
-
-  /** The session recorded in production that was saved under `key`. */
-  async readLive(key: string): Promise<VoiceSession | null> {
-    const base = this.#baseFolder();
-    const id = base === null ? undefined : await liveSessionId(base, key);
-    return id === undefined ? null : await this.read(id);
-  }
-
-  /**
-   * Saves a session recorded in production, always to the same place for the
-   * same `key`. A change that changes nothing is not written.
-   */
-  async saveLive(
-    { key, ...fields }: NewSession & { key: string },
-    change: (session: VoiceSession) => Promise<VoiceSession>
-  ): Promise<RouteOutcome<VoiceSession>> {
-    const base = this.#baseFolder();
-    if (base === null) {
-      return failure(NO_FOLDER, 500);
-    }
-    return await this.#serialize(key, async () => {
-      // A page's clock can be wrong: a session from the future would stay the newest.
-      const startedAt = Math.min(Math.max(0, fields.startedAt), Date.now());
-      const id =
-        (await liveSessionId(base, key)) ??
-        `${dayAndTime(new Date(startedAt))}${liveSuffix(key)}`;
-      const stored = await this.read(id);
-      const session =
-        stored ??
-        blankSession({ ...fields, startedAt }, { folder: join(base, id), id });
-      const changed = await change(session);
-      if (stored !== null && isDeepStrictEqual(changed, stored)) {
-        return { ok: true, value: stored };
-      }
-      const written = { ...changed, revision: session.revision + 1 };
-      await replacePrivateFile(
-        join(session.folder, SESSION_FILE),
-        JSON.stringify(written)
-      );
-      return { ok: true, value: written };
-    });
   }
 
   async list(): Promise<VoiceSession[]> {

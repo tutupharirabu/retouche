@@ -1,13 +1,6 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { act, fireEvent, render, screen, within } from "../../../testing/dom";
 import {
   fakeVoice,
   voicePassage,
@@ -17,8 +10,6 @@ import {
 import { RETRY_NAME } from "../problem/problem-reason";
 import { VoiceHarness } from "../testing/voice-harness";
 import { NEXT_RUN_NAME } from "./next-run";
-
-afterEach(cleanup);
 
 const spoken = voiceSession({
   passages: [voicePassage("p1", { text: "Make the save button blue" })],
@@ -43,14 +34,14 @@ function nextRun(): HTMLElement {
 
 async function open(): Promise<void> {
   await act(async () => {
-    fireEvent.click(toggle());
+    await fireEvent.click(toggle());
   });
 }
 
 describe("what the next analysis run sends", () => {
   it("stays folded until asked", () => {
     const { actions, voice } = fakeVoice({ session: spoken });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("region", { name: NEXT_RUN_NAME })).toBeNull();
@@ -64,7 +55,7 @@ describe("what the next analysis run sends", () => {
       shotUrls: new Map([["h1", "blob:h1"]]),
     });
     fake.actions.preview.mockResolvedValue(sent);
-    render(<VoiceHarness voice={fake.voice} />);
+    render(() => <VoiceHarness voice={fake.voice} />);
 
     await open();
 
@@ -88,7 +79,7 @@ describe("what the next analysis run sends", () => {
     const fake = fakeVoice({ session: spoken });
     const answer = Promise.withResolvers<typeof sent>();
     fake.actions.preview.mockReturnValue(answer.promise);
-    render(<VoiceHarness voice={fake.voice} />);
+    render(() => <VoiceHarness voice={fake.voice} />);
 
     await open();
 
@@ -106,12 +97,12 @@ describe("when the next run cannot be shown", () => {
     const fake = fakeVoice({ session: spoken });
     fake.actions.preview.mockRejectedValueOnce(new Error("Down."));
     fake.actions.preview.mockResolvedValue(sent);
-    render(<VoiceHarness voice={fake.voice} />);
+    render(() => <VoiceHarness voice={fake.voice} />);
 
     await open();
     expect(within(nextRun()).queryAllByRole("figure")).toStrictEqual([]);
     await act(async () => {
-      fireEvent.click(
+      await fireEvent.click(
         within(nextRun()).getByRole("button", { name: RETRY_NAME })
       );
     });
@@ -122,7 +113,7 @@ describe("when the next run cannot be shown", () => {
 
   it("says when there is nothing to send", async () => {
     const fake = fakeVoice({ session: spoken });
-    render(<VoiceHarness voice={fake.voice} />);
+    render(() => <VoiceHarness voice={fake.voice} />);
 
     await open();
 
@@ -136,11 +127,11 @@ describe("the next run while it is open", () => {
   it("follows new sentences and the screenshots setting while open", async () => {
     const fake = fakeVoice({ session: spoken });
     fake.actions.preview.mockResolvedValue(sent);
-    const { rerender } = render(<VoiceHarness voice={fake.voice} />);
+    const { rerender } = render(() => <VoiceHarness voice={fake.voice} />);
     await open();
 
     await act(async () => {
-      rerender(
+      await rerender(() => (
         <VoiceHarness
           voice={{
             ...fake.voice,
@@ -150,17 +141,17 @@ describe("the next run while it is open", () => {
             },
           }}
         />
-      );
+      ));
     });
     await act(async () => {
-      rerender(
+      await rerender(() => (
         <VoiceHarness
           voice={{
             ...fake.voice,
             preferences: { ...fake.voice.preferences, images: 0 },
           }}
         />
-      );
+      ));
     });
 
     expect(fake.actions.preview).toHaveBeenCalledTimes(3);
@@ -171,10 +162,10 @@ describe("the next run while it is open", () => {
 describe("putting the next run away", () => {
   it("folds back up", async () => {
     const fake = fakeVoice({ session: spoken });
-    render(<VoiceHarness voice={fake.voice} />);
+    render(() => <VoiceHarness voice={fake.voice} />);
     await open();
 
-    fireEvent.click(toggle());
+    await fireEvent.click(toggle());
 
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("region", { name: NEXT_RUN_NAME })).toBeNull();
@@ -188,7 +179,7 @@ describe("putting the next run away", () => {
       },
       session: spoken,
     });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
     expect(screen.queryByRole("button", { name: NEXT_RUN_NAME })).toBeNull();
   });

@@ -1,4 +1,6 @@
-import { useSyncExternalStore } from "react";
+import type { ComputedRef } from "vue";
+
+import { useStore } from "../../view/use-store";
 
 /** Which component an element comes from. Names can come late, so they can be followed. */
 export interface ElementNaming {
@@ -6,19 +8,12 @@ export interface ElementNaming {
   subscribe: (listener: () => void) => () => void;
 }
 
-/** For a production build, whose React names no component. */
-export const UNNAMED: ElementNaming = {
-  nameOf: () => null,
-  subscribe: () => () => {},
-};
-
 export function useElementName(
-  { nameOf, subscribe }: ElementNaming,
-  element: Element | null
-): string | null {
-  return useSyncExternalStore(
-    subscribe,
-    () => element && nameOf(element),
-    () => null
-  );
+  naming: ElementNaming,
+  element: () => Element | null
+): ComputedRef<string | null> {
+  return useStore(naming.subscribe, () => {
+    const current = element();
+    return current ? naming.nameOf(current) : null;
+  });
 }

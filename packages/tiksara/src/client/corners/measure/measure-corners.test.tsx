@@ -1,7 +1,5 @@
-import "../../testing/instrument";
-import { cleanup, render } from "@testing-library/react";
-import type { ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import type { VNodeChild } from "vue";
 
 import { compileConfig } from "../../../rules/find-overrides";
 import {
@@ -13,18 +11,17 @@ import {
   placeAt,
   placeChip,
 } from "../../testing/corner-page";
+import { render } from "../../testing/dom";
 import { measureCorners } from "./measure-corners";
 
-function renderCard(button: ReactNode, inset = 12, top = 0) {
-  const view = render(<Card>{button}</Card>);
+function renderCard(button: VNodeChild, inset = 12, top = 0) {
+  const view = render(() => <Card>{button}</Card>);
   placeChip(
     view,
     { ...CARD_PLACE, top },
     { height: 32, left: inset, top: top + inset, width: 80 }
   );
 }
-
-afterEach(cleanup);
 
 describe("corners measured on the page", () => {
   it("reports a button rounder than the card corner it sits in", () => {
@@ -44,11 +41,11 @@ describe("corners measured on the page", () => {
   });
 
   it("ignores what paints nothing and takes no input", () => {
-    const view = render(
+    const view = render(() => (
       <Card>
         <div data-testid="button" style={{ borderTopLeftRadius: "10px" }} />
       </Card>
-    );
+    ));
     placeChip(view, CARD_PLACE, { height: 32, left: 12, top: 12, width: 80 });
     expect(measureCorners(cornerConfig)).toStrictEqual([]);
   });
@@ -84,13 +81,13 @@ describe("corners the scan leaves alone", () => {
   });
 
   it("leaves content alone while a scroll area between it and the container scrolls it", () => {
-    const view = render(
+    const view = render(() => (
       <Card>
         <div data-testid="list" style={{ overflowY: "auto" }}>
           <Button radius={10} />
         </div>
       </Card>
-    );
+    ));
     placeChip(view, CARD_PLACE, { height: 32, left: 12, top: 12, width: 80 });
     const list = view.getByTestId("list");
     Object.defineProperties(list, {
@@ -112,27 +109,35 @@ function Listener() {
 }
 
 function LargeApp() {
-  return Array.from({ length: APP_SIZE }, (_, index) => (
-    <Listener key={index} />
-  ));
+  return (
+    <>
+      {Array.from({ length: APP_SIZE }, (_, index) => (
+        <Listener key={index} />
+      ))}
+    </>
+  );
 }
 
 function Article() {
   return (
     <section
-      ref={(node) => node?.insertAdjacentHTML("afterbegin", INJECTED_CHIP)}
+      ref={(node) => {
+        if (node instanceof Element) {
+          node.insertAdjacentHTML("afterbegin", INJECTED_CHIP);
+        }
+      }}
       style={ROUNDED_CARD}
     />
   );
 }
 
-function renderPage(cards: ReactNode) {
-  const view = render(
+function renderPage(cards: VNodeChild) {
+  const view = render(() => (
     <>
       <LargeApp />
       {cards}
     </>
-  );
+  ));
   for (const card of document.querySelectorAll("section")) {
     placeAt(card, CARD_PLACE);
     placeAt(card.firstElementChild, {
@@ -144,7 +149,7 @@ function renderPage(cards: ReactNode) {
   }
   return view;
 }
-describe("rounded chips a page injects outside React", () => {
+describe("rounded chips a page injects outside Vue", () => {
   it("reports them inside the component that holds them, naming no component for the chip itself", () => {
     renderPage(<Article />);
     expect(measureCorners(cornerConfig)).toMatchObject([
@@ -155,7 +160,7 @@ describe("rounded chips a page injects outside React", () => {
 
 describe("cards painted in an opaque colour", () => {
   it("reports a button too round for the corner of a black card", () => {
-    const view = render(
+    const view = render(() => (
       <section
         data-testid="card"
         style={{
@@ -165,7 +170,7 @@ describe("cards painted in an opaque colour", () => {
       >
         <Button radius={10} />
       </section>
-    );
+    ));
     placeChip(view, CARD_PLACE, { height: 32, left: 12, top: 12, width: 80 });
     expect(measureCorners(cornerConfig)).toMatchObject([
       { misfit: { corner: "top-left", radius: 10, wanted: { x: 2, y: 2 } } },
@@ -175,7 +180,7 @@ describe("cards painted in an opaque colour", () => {
 
 describe("a callout with a border on one side only", () => {
   it("ignores content flush against the thick side it clips", () => {
-    const view = render(
+    const view = render(() => (
       <section
         data-testid="card"
         style={{
@@ -188,7 +193,7 @@ describe("a callout with a border on one side only", () => {
       >
         <div data-testid="button" style={{ backgroundColor: "white" }} />
       </section>
-    );
+    ));
     placeChip(view, CARD_PLACE, { height: 32, left: 4, top: 4, width: 80 });
     expect(measureCorners(cornerConfig)).toStrictEqual([]);
   });
@@ -196,7 +201,7 @@ describe("a callout with a border on one side only", () => {
 
 describe("containers bordered on some sides only", () => {
   it("checks the corners a list's last row draws with its borders, though it paints no fill", () => {
-    const view = render(
+    const view = render(() => (
       <section
         data-testid="card"
         style={{
@@ -208,7 +213,7 @@ describe("containers bordered on some sides only", () => {
       >
         <Button radius={10} />
       </section>
-    );
+    ));
     placeChip(view, CARD_PLACE, { height: 32, left: 12, top: 156, width: 80 });
     expect(measureCorners(cornerConfig)).toMatchObject([
       { misfit: { corner: "bottom-left", radius: 10, wanted: { x: 2, y: 2 } } },
@@ -216,13 +221,13 @@ describe("containers bordered on some sides only", () => {
   });
 
   it("leaves a card's top corners to the card when a header inside draws only its bottom border", () => {
-    const view = render(
+    const view = render(() => (
       <Card>
         <header style={{ borderBottom: HAIRLINE_BORDER }}>
           <Button radius={10} />
         </header>
       </Card>
-    );
+    ));
     placeChip(view, CARD_PLACE, { height: 32, left: 12, top: 12, width: 80 });
     expect(measureCorners(cornerConfig)).toMatchObject([
       { container: "Card", misfit: { corner: "top-left", radius: 10 } },
@@ -231,7 +236,7 @@ describe("containers bordered on some sides only", () => {
 });
 
 function renderThumbnailCard(wrapperRadius: number) {
-  const view = render(
+  const view = render(() => (
     <section
       data-testid="card"
       style={{
@@ -254,7 +259,7 @@ function renderThumbnailCard(wrapperRadius: number) {
         />
       </div>
     </section>
-  );
+  ));
   const thumbnail = { height: 120, left: 1, top: 1, width: 298 };
   placeChip(view, CARD_PLACE, thumbnail);
   placeAt(view.queryByTestId("wrapper"), thumbnail);
@@ -284,16 +289,16 @@ function Chip() {
 }
 
 function renderRow() {
-  const view = render(
+  const view = render(() => (
     <a
-      className="row"
+      class="row"
       data-testid="card"
       href="/sessions"
       style={{ borderTopLeftRadius: "10px" }}
     >
       <Chip />
     </a>
-  );
+  ));
   placeChip(
     view,
     { height: 40, left: 0, top: 0, width: 240 },
@@ -316,7 +321,7 @@ describe("rows that only paint on hover", () => {
   });
 
   it("measures a chip in a square row against the card around it", () => {
-    const view = render(
+    const view = render(() => (
       <section
         data-testid="card"
         style={{ ...ROUNDED_CARD, overflowX: "hidden", overflowY: "hidden" }}
@@ -325,7 +330,7 @@ describe("rows that only paint on hover", () => {
           <Chip />
         </a>
       </section>
-    );
+    ));
     placeChip(view, CARD_PLACE, { height: 20, left: 12, top: 12, width: 20 });
     placeAt(view.queryByTestId("row"), {
       height: 40,

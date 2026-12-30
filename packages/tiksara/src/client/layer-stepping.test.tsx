@@ -1,13 +1,13 @@
-import "./testing/instrument";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+
 import {
   cleanup,
   fireEvent,
   render,
+  screen,
   waitFor,
   within,
-} from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
-
+} from "./testing/dom";
 import {
   lens,
   openButton,
@@ -33,21 +33,24 @@ function propertiesIn(panel: HTMLElement) {
 
 describe("stepping when no override in the walk is inspected", () => {
   it("starts from the list: j opens the first override and k the last", async () => {
-    render(<Page headline="text-lg" />);
+    render(() => <Page headline="text-lg" />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     await within(panel).findByRole("button", { name: /Pricing/ });
     const heading = within(panel).getByRole("heading", { name: /overrides/i });
 
-    fireEvent.keyDown(heading, { key: "j" });
+    await fireEvent.keyDown(heading, { key: "j" });
     await expect(
       waitFor(() => propertiesIn(panel).getByText("text-lg"))
     ).resolves.toBeTruthy();
 
-    fireEvent.keyDown(within(panel).getByRole("heading", { name: /Text/ }), {
-      key: "Escape",
-    });
-    fireEvent.keyDown(
+    await fireEvent.keyDown(
+      within(panel).getByRole("heading", { name: /Text/ }),
+      {
+        key: "Escape",
+      }
+    );
+    await fireEvent.keyDown(
       await within(panel).findByRole("button", { name: /Pricing/ }),
       { key: "k" }
     );
@@ -62,12 +65,12 @@ describe("stepping whatever the keyboard types", () => {
     { code: "KeyJ", key: "о", why: "a Cyrillic layout" },
     { code: "KeyJ", key: "J", why: "caps lock" },
   ])("steps with the j key under $why", async ({ code, key }) => {
-    render(<Page headline="text-lg" />);
+    render(() => <Page headline="text-lg" />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
+    await fireEvent.click(openButton(panel));
     await within(panel).findByRole("button", { name: /Pricing/ });
 
-    fireEvent.keyDown(
+    await fireEvent.keyDown(
       within(panel).getByRole("heading", { name: /overrides/i }),
       { code, key }
     );
@@ -80,16 +83,16 @@ describe("stepping whatever the keyboard types", () => {
 
 describe("stepping under a chip", () => {
   it("shows no stepper on an override the active chip leaves out", async () => {
-    const { getByText } = render(<Page headline="text-lg" />);
+    render(() => <Page headline="text-lg" />);
     const panel = await waitFor(overlay);
-    fireEvent.click(openButton(panel));
-    fireEvent.click(lens(panel, /weight/i));
+    await fireEvent.click(openButton(panel));
+    await fireEvent.click(lens(panel, /weight/i));
 
-    pointAt(getByText("Pricing"));
-    fireEvent.click(pickButton(panel));
+    pointAt(screen.getByText("Pricing"));
+    await fireEvent.click(pickButton(panel));
     const layer = within(panel).getByRole("application", { name: /pick/i });
-    fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
-    fireEvent.click(layer, { clientX: 10, clientY: 10, shiftKey: true });
+    await fireEvent.pointerMove(layer, { clientX: 10, clientY: 10 });
+    await fireEvent.click(layer, { clientX: 10, clientY: 10, shiftKey: true });
 
     await waitFor(() => propertiesIn(panel).getByText("text-lg"));
     expect(

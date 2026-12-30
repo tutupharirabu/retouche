@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { computed, type ComputedRef } from "vue";
 
 import {
   type TiksaraConfig,
   tiksaraConfigSchema,
 } from "../rules/define-config";
 import { compileConfig } from "../rules/find-overrides";
-import type { ScanOptions } from "./fiber/scan-overrides";
 import type { LayerProps } from "./layer";
+import type { ScanOptions } from "./overrides/scan-overrides";
 import type { ConfigIssue } from "./panel/config-issues";
 
 export interface LayerConfig {
@@ -15,31 +15,22 @@ export interface LayerConfig {
   scan: ScanOptions | null;
 }
 
-interface PreparedConfig {
-  layerConfig: LayerConfig;
-  props: LayerProps;
-}
-
-function prepare(props: LayerProps): PreparedConfig {
+function prepare(props: LayerProps): LayerConfig {
   const parsed = tiksaraConfigSchema.safeParse(props.config);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((issue) => ({
       message: issue.message,
       path: issue.path.join("."),
     }));
-    return { layerConfig: { config: null, issues, scan: null }, props };
+    return { config: null, issues, scan: null };
   }
   const config = parsed.data;
   const scan = { components: config.components, config: compileConfig(config) };
-  return { layerConfig: { config, issues: [], scan }, props };
+  return { config, issues: [], scan };
 }
 
-export function useLayerConfig(props: LayerProps): LayerConfig {
-  const [prepared, setPrepared] = useState(() => prepare(props));
-  if (prepared.props.config === props.config) {
-    return prepared.layerConfig;
-  }
-  const next = prepare(props);
-  setPrepared(next);
-  return next.layerConfig;
+export function useLayerConfig(
+  props: () => LayerProps
+): ComputedRef<LayerConfig> {
+  return computed(() => prepare(props()));
 }

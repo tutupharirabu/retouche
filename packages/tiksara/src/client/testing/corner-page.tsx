@@ -1,8 +1,9 @@
-import type { RenderResult } from "@testing-library/react";
-import type { CSSProperties, ReactNode } from "react";
 import { onTestFinished } from "vitest";
+import type { CSSProperties } from "vue";
 
 import { compileConfig } from "../../rules/find-overrides";
+import { view } from "../view/view";
+import type { RenderResult } from "./dom";
 
 interface Place {
   height: number;
@@ -28,58 +29,48 @@ export function placeAt(
 }
 
 export function placeChip(
-  view: RenderResult,
+  page: RenderResult,
   outer: Place,
   inner: Place
 ): void {
-  placeAt(view.queryByTestId("card"), outer);
-  placeAt(view.queryByTestId("button"), inner);
+  placeAt(page.queryByTestId("card"), outer);
+  placeAt(page.queryByTestId("button"), inner);
 }
 
-export function Card({ children }: { children: ReactNode }) {
-  return (
-    <section
-      data-testid="card"
-      style={{
-        backgroundColor: "white",
-        borderBottomLeftRadius: "14px",
-        borderBottomRightRadius: "14px",
-        borderTopLeftRadius: "14px",
-        borderTopRightRadius: "14px",
-      }}
-    >
-      {children}
-    </section>
-  );
+function rounded(radius: number): CSSProperties {
+  return {
+    borderBottomLeftRadius: `${radius}px`,
+    borderBottomRightRadius: `${radius}px`,
+    borderTopLeftRadius: `${radius}px`,
+    borderTopRightRadius: `${radius}px`,
+  };
 }
 
-export function Button({
-  className,
-  radius,
-  style,
-}: {
-  className?: string;
-  radius: number;
-  style?: CSSProperties;
-}) {
-  return (
+export const Card = view("Card", {}, (_props, { slots }) => () => (
+  <section
+    data-testid="card"
+    style={{ backgroundColor: "white", ...rounded(14) }}
+  >
+    {slots.default?.()}
+  </section>
+));
+
+export const Button = view<{ radius: number }>(
+  "Button",
+  { radius: null },
+  (props) => () => (
     <button
-      className={className}
       data-testid="button"
       style={{
         backgroundColor: "rgb(240, 240, 240)",
-        borderBottomLeftRadius: `${radius}px`,
-        borderBottomRightRadius: `${radius}px`,
-        borderTopLeftRadius: `${radius}px`,
-        borderTopRightRadius: `${radius}px`,
-        ...style,
+        ...rounded(props.radius),
       }}
       type="button"
     >
       Save
     </button>
-  );
-}
+  )
+);
 
 export function addPageSheet(css: string): void {
   const sheet = document.createElement("style");

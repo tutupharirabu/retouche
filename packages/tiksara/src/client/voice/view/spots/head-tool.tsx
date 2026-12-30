@@ -1,85 +1,70 @@
-import { Popover } from "@base-ui/react/popover";
-import { type ReactNode, type RefObject, use, useRef, useState } from "react";
+import { shallowRef, useId, type VNodeChild } from "vue";
 
-import { PopupContainer } from "../../../shell/portal/overlay-root";
-import {
-  closesOnEscape,
-  closesOnPressAway,
-  type Dismissable,
-  movesFocusIn,
-} from "../tray-dismiss";
+import { Popover, popoverTrigger } from "../../../shell/floating/popover";
+import { attached } from "../../../view/attached";
+import { view } from "../../../view/view";
+import { closesOnEscape } from "../tray-dismiss";
 
-const TOOL_GAP = 6;
-const TOOL_EDGE_MARGIN = 8;
+const TOOL_PLACING = {
+  align: "end",
+  collisionPadding: 8,
+  side: "bottom",
+  sideOffset: 6,
+} as const;
 
-export function HeadTool({
-  children,
-  icon,
-  name,
-}: {
-  children: ReactNode;
-  icon: ReactNode;
+interface HeadToolProps {
+  icon: () => VNodeChild;
   name: string;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
-  const tray = {
-    close: () => {
-      setIsOpen(false);
-    },
-    isOpen,
-  };
-  return (
-    <Popover.Root onOpenChange={setIsOpen} open={isOpen}>
-      <span className="dt-head-tool" ref={closesOnEscape(tray)}>
-        <Popover.Trigger
-          aria-label={name}
-          className="icon-btn"
-          ref={anchor}
-          title={name}
-          type="button"
-        >
-          {icon}
-        </Popover.Trigger>
-      </span>
-      <HeadTray anchor={anchor} name={name} tray={tray}>
-        {children}
-      </HeadTray>
-    </Popover.Root>
-  );
 }
 
-function HeadTray({
-  anchor,
-  children,
-  name,
-  tray,
-}: {
-  anchor: RefObject<HTMLButtonElement | null>;
-  children: ReactNode;
-  name: string;
-  tray: Dismissable;
-}) {
-  const container = use(PopupContainer);
-  return (
-    <Popover.Portal container={container}>
-      <Popover.Positioner
-        align="end"
-        collisionPadding={TOOL_EDGE_MARGIN}
-        side="bottom"
-        sideOffset={TOOL_GAP}
-      >
-        <Popover.Popup
-          className="dt-popover dt-voice-tray dt-head-tray"
-          initialFocus={movesFocusIn}
-          ref={closesOnPressAway({ anchor, layer: container, tray })}
+export const HeadTool = view<HeadToolProps>(
+  "HeadTool",
+  { icon: null, name: null },
+  (props, { slots }) => {
+    const isOpen = shallowRef(false);
+    const button = shallowRef<HTMLButtonElement | null>(null);
+    const popupId = useId();
+    const titleId = useId();
+    const close = () => {
+      isOpen.value = false;
+    };
+    const escape = closesOnEscape(() => ({ close, isOpen: isOpen.value }));
+    return () => (
+      <>
+        <span class="dt-head-tool" {...attached(escape)}>
+          <button
+            aria-label={props.name}
+            class="icon-btn"
+            onClick={() => {
+              isOpen.value = !isOpen.value;
+            }}
+            ref={button}
+            title={props.name}
+            type="button"
+            {...popoverTrigger(isOpen.value, popupId)}
+          >
+            {props.icon()}
+          </button>
+        </span>
+        <Popover
+          anchor={() => button.value}
+          hasPopups
+          isOpen={isOpen.value}
+          labelledBy={titleId}
+          onClose={close}
+          placing={TOOL_PLACING}
+          popupClass="dt-popover dt-voice-tray dt-head-tray"
+          popupId={popupId}
+          trigger={() => button.value}
         >
-          <div ref={closesOnEscape(tray)}>
-            <Popover.Title className="dt-head-tray-title">{name}</Popover.Title>
-            {children}
+          <div>
+            <h2 class="dt-head-tray-title" id={titleId}>
+              {props.name}
+            </h2>
+            {slots.default?.()}
           </div>
-        </Popover.Popup>
-      </Popover.Positioner>
-    </Popover.Portal>
-  );
-}
+        </Popover>
+      </>
+    );
+  }
+);

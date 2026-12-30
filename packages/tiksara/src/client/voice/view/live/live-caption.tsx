@@ -1,5 +1,7 @@
-import { type ReactNode, useState } from "react";
+import { shallowRef, type VNodeChild, watch } from "vue";
 
+import { attached } from "../../../view/attached";
+import { view } from "../../../view/view";
 import { useHeldSpace } from "../../page/use-held-space";
 import type { VoiceFeed } from "../../voice";
 import { captionPresence } from "../run/card-landing";
@@ -15,39 +17,78 @@ function heardWords({ interim }: { interim: string }): string {
   return WORD_CHARACTER.test(interim) ? interim : "";
 }
 
-export function SpaceHint({ isHeld }: { isHeld: boolean }) {
-  if (isHeld) {
-    return <>Outline hidden</>;
+interface SpaceHintProps {
+  isHeld: boolean;
+}
+
+export const SpaceHint = view<SpaceHintProps>(
+  "SpaceHint",
+  { isHeld: null },
+  (props) => () => {
+    if (props.isHeld) {
+      return <>Outline hidden</>;
+    }
+    return (
+      <>
+        Hold <kbd>Space</kbd> to hide outline
+      </>
+    );
   }
-  return (
-    <>
-      Hold <kbd>Space</kbd> to hide outline
-    </>
-  );
+);
+
+interface TickerProps {
+  feed: VoiceFeed;
+  idle: () => VNodeChild;
 }
 
 // The last words heard on one line, or `idle` until some are.
-export function Ticker({ feed, idle }: { feed: VoiceFeed; idle: ReactNode }) {
-  const tail = useLive(feed, (live) => heardWords(live).slice(-BAR_TAIL));
-  const isInstalling = useLive(feed, (live) => live.isInstalling);
-  if (tail !== "") {
-    return (
-      <span aria-hidden="true" className="dt-voice-ticker">
-        <span>{tail}</span>
-      </span>
+export const Ticker = view<TickerProps>(
+  "Ticker",
+  { feed: null, idle: null },
+  (props) => {
+    const tail = useLive(
+      () => props.feed,
+      (live) => heardWords(live).slice(-BAR_TAIL)
     );
+    const isInstalling = useLive(
+      () => props.feed,
+      (live) => live.isInstalling
+    );
+    return () => {
+      const text = tail.value;
+      if (text !== "") {
+        return (
+          <span aria-hidden="true" class="dt-voice-ticker">
+            <span>{text}</span>
+          </span>
+        );
+      }
+      return (
+        <span aria-hidden="true" class="dt-voice-ticker" data-idle="true">
+          <span>{isInstalling.value ? INSTALLING : props.idle()}</span>
+        </span>
+      );
+    };
   }
-  return (
-    <span aria-hidden="true" className="dt-voice-ticker" data-idle="true">
-      <span>{isInstalling ? INSTALLING : idle}</span>
-    </span>
-  );
+);
+
+interface BarCaptionProps {
+  feed: VoiceFeed;
 }
 
-export function BarCaption({ feed }: { feed: VoiceFeed }) {
-  const isHeld = useHeldSpace(true);
-  return <Ticker feed={feed} idle={<SpaceHint isHeld={isHeld} />} />;
-}
+export const BarCaption = view<BarCaptionProps>(
+  "BarCaption",
+  { feed: null },
+  (props) => {
+    const isHeld = useHeldSpace(() => true);
+    return () => (
+      <Ticker
+        feed={props.feed}
+        idle={() => <SpaceHint isHeld={isHeld.value} />}
+      />
+    );
+  }
+);
 
 interface ShownWord {
   delay: number;
@@ -79,38 +120,55 @@ function shownWords(words: string[], before: ShownWord[]): ShownWord[] {
   );
 }
 
-export function LiveCaption({ feed }: { feed: VoiceFeed }) {
-  const interim = useLive(feed, heardWords);
-  const isInstalling = useLive(feed, (live) => live.isInstalling);
-  const quiet = isInstalling ? INSTALLING : "Listening…";
-  const [reveal, setReveal] = useState<{ text: string; words: ShownWord[] }>({
-    text: "",
-    words: [],
-  });
-  if (interim !== reveal.text) {
-    const words = interim.split(WORD_GAPS).filter(Boolean);
-    setReveal({ text: interim, words: shownWords(words, reveal.words) });
-  }
-  const isQuiet = interim === "";
-  return (
-    <p className="dt-voice-caption">
-      {!isQuiet && (
-        <span className="dt-voice-said" ref={captionPresence}>
-          {reveal.words.map(({ delay, key, text }) => (
-            <span
-              className="dt-voice-word"
-              key={key}
-              style={{ animationDelay: `${delay}ms` }}
-            >
-              {text}{" "}
-            </span>
-          ))}
-        </span>
-      )}
-      <span aria-hidden="true" className="dt-voice-caret" />
-      {isQuiet && (
-        <span className="dt-voice-shimmer dt-voice-quiet">{quiet}</span>
-      )}
-    </p>
-  );
+interface LiveCaptionProps {
+  feed: VoiceFeed;
 }
+
+export const LiveCaption = view<LiveCaptionProps>(
+  "LiveCaption",
+  { feed: null },
+  (props) => {
+    const interim = useLive(() => props.feed, heardWords);
+    const isInstalling = useLive(
+      () => props.feed,
+      (live) => live.isInstalling
+    );
+    const reveal = shallowRef<{ text: string; words: ShownWord[] }>({
+      text: "",
+      words: [],
+    });
+    watch(
+      interim,
+      (text) => {
+        const words = text.split(WORD_GAPS).filter(Boolean);
+        reveal.value = { text, words: shownWords(words, reveal.value.words) };
+      },
+      { immediate: true }
+    );
+    return () => {
+      const isQuiet = interim.value === "";
+      const quiet = isInstalling.value ? INSTALLING : "Listening…";
+      return (
+        <p class="dt-voice-caption">
+          {!isQuiet && (
+            <span class="dt-voice-said" {...attached(captionPresence)}>
+              {reveal.value.words.map(({ delay, key, text }) => (
+                <span
+                  class="dt-voice-word"
+                  key={key}
+                  style={{ animationDelay: `${delay}ms` }}
+                >
+                  {text}{" "}
+                </span>
+              ))}
+            </span>
+          )}
+          <span aria-hidden="true" class="dt-voice-caret" />
+          {isQuiet && (
+            <span class="dt-voice-shimmer dt-voice-quiet">{quiet}</span>
+          )}
+        </p>
+      );
+    };
+  }
+);

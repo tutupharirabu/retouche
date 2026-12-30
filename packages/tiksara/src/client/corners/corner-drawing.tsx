@@ -1,4 +1,5 @@
 import type { CornerMisfit } from "../../rules/corner-fit";
+import { view } from "../view/view";
 import { pixels, pixelsOf } from "./corner-text";
 
 const WIDTH = 320;
@@ -94,33 +95,37 @@ function labelsOf(misfit: CornerMisfit, drawing: Drawing): Label[] {
   ];
 }
 
-export function CornerDrawing({
-  misfit,
-  summary,
-}: {
+interface CornerDrawingProps {
   misfit: CornerMisfit;
   summary: string;
-}) {
-  const drawing = drawingOf(misfit);
-  return (
-    <svg
-      aria-label={summary}
-      className="dt-corner-drawing"
-      role="img"
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-    >
-      <path className="dt-corner-container" d={drawing.container} />
-      <path className="dt-corner-fill" d={drawing.fill} />
-      <path className="dt-corner-element" d={drawing.element} />
-      <path className="dt-corner-fits" d={drawing.fits} />
-      <path className="dt-corner-inset" d={drawing.inset.line} />
-      <g className="dt-corner-labels">
-        {labelsOf(misfit, drawing).map(({ name, tone, value, x, y }) => (
-          <text className={`dt-corner-label-${tone}`} key={name} x={x} y={y}>
-            <tspan className="dt-corner-value">{value}</tspan> {name}
-          </text>
-        ))}
-      </g>
-    </svg>
-  );
 }
+
+export const CornerDrawing = view<CornerDrawingProps>(
+  "CornerDrawing",
+  { misfit: null, summary: null },
+  (props) => () => {
+    const { misfit, summary } = props;
+    const drawing = drawingOf(misfit);
+    return (
+      <svg
+        aria-label={summary}
+        class="dt-corner-drawing"
+        role="img"
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      >
+        <path class="dt-corner-container" d={drawing.container} />
+        <path class="dt-corner-fill" d={drawing.fill} />
+        <path class="dt-corner-element" d={drawing.element} />
+        <path class="dt-corner-fits" d={drawing.fits} />
+        <path class="dt-corner-inset" d={drawing.inset.line} />
+        <g class="dt-corner-labels">
+          {labelsOf(misfit, drawing).map(({ name, tone, value, x, y }) => (
+            <text class={`dt-corner-label-${tone}`} key={name} x={x} y={y}>
+              <tspan class="dt-corner-value">{value}</tspan> {name}
+            </text>
+          ))}
+        </g>
+      </svg>
+    );
+  }
+);

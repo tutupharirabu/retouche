@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { computed, shallowRef, type ComputedRef } from "vue";
 
 import {
   ENDPOINTS,
@@ -15,7 +15,7 @@ import {
 } from "../../voice/transcription-wire";
 import { callDevRoute, streamDevRoute } from "../route/dev-route";
 import type { RefreshRoute } from "../route/use-dev-route";
-import { useLatestEvent } from "../use-latest-event";
+import { afterRender } from "../view/after-render";
 import { refusalOf, transcriberKeyActions } from "./transcriber-keys";
 import type {
   ListeningActions,
@@ -73,18 +73,29 @@ function downloadingOnServer(transcribers: readonly ListedTranscriber[]) {
     .join(" ");
 }
 
+function rejoinDownloads(
+  listed: string,
+  followed: ReadonlySet<LocalModel>,
+  download: (model: LocalModel) => Promise<void>
+): void {
+  const away = listed.split(" ");
+  for (const model of LOCAL_MODELS) {
+    if (away.includes(model) && !followed.has(model)) {
+      void download(model);
+    }
+  }
+}
+
 function useShownDownloads() {
-  const [downloads, setDownloads] = useState<Downloads>(new Map());
+  const downloads = shallowRef<Downloads>(new Map());
   const show = (model: LocalModel, download: ModelDownload | null) => {
-    setDownloads((current) => {
-      const next = new Map(current);
-      if (download === null) {
-        next.delete(model);
-      } else {
-        next.set(model, download);
-      }
-      return next;
-    });
+    const next = new Map(downloads.value);
+    if (download === null) {
+      next.delete(model);
+    } else {
+      next.set(model, download);
+    }
+    downloads.value = next;
   };
   return { downloads, show };
 }
@@ -106,65 +117,71 @@ function settledActions(
   };
 }
 
-export function useListeningActions(options: {
-  choose: (next: Partial<VoicePreferences>) => void;
-  refreshRoute: RefreshRoute;
-  transcribers: readonly ListedTranscriber[];
-}): Listening {
-  const { choose, refreshRoute, transcribers } = options;
+export function useListeningActions(
+  options: () => {
+    choose: (next: Partial<VoicePreferences>) => void;
+    refreshRoute: RefreshRoute;
+    transcribers: readonly ListedTranscriber[];
+  }
+): ComputedRef<Listening> {
   const { downloads, show } = useShownDownloads();
-  const followed = useRef(new Set<LocalModel>());
+  const followed = new Set<LocalModel>();
+  const refreshRoute: RefreshRoute = async () => {
+    await options().refreshRoute();
+  };
+  const choose = (next: Partial<VoicePreferences>) => {
+    options().choose(next);
+  };
   const download = async (model: LocalModel) => {
-    followed.current.add(model);
+    followed.add(model);
     show(model, { kind: "downloading", received: 0, total: 0 });
     const end = await followDownload(model, (progress) => {
       show(model, progress);
     });
-    followed.current.delete(model);
+    followed.delete(model);
     await refreshRoute();
     show(model, end.kind === "failed" ? end : null);
     if (end.kind === "done") {
       choose({ hearing: "transcriber", transcriber: model });
     }
   };
-  const rejoin = useLatestEvent((listed: string) => {
-    const away = listed.split(" ");
-    for (const model of LOCAL_MODELS) {
-      if (away.includes(model) && !followed.current.has(model)) {
-        void download(model);
-      }
+  const onServer = computed(() => downloadingOnServer(options().transcribers));
+  afterRender(
+    () => [onServer.value],
+    ([listed]) => {
+      rejoinDownloads(listed, followed, download);
     }
-  });
-  const onServer = downloadingOnServer(transcribers);
-  useEffect(() => {
-    rejoin(onServer);
-  }, [onServer, rejoin]);
-  return {
-    actions: {
-      ...transcriberKeyActions({ choose, refreshRoute }),
-      ...settledActions(show, refreshRoute),
-      downloadModel: (model) => {
-        void download(model);
-      },
+  );
+  const actions: ListeningActions = {
+    ...transcriberKeyActions({ choose, refreshRoute }),
+    ...settledActions(show, refreshRoute),
+    downloadModel: (model) => {
+      void download(model);
     },
-    downloads,
   };
+  return computed(() => ({ actions, downloads: downloads.value }));
 }
 
 // Loading a model takes seconds, so the engine starts while Session is shown
 // rather than when the first word is already waiting.
 export function useWarmModel(
-  isShown: boolean,
-  preferences: Pick<VoicePreferences, "hearing" | "transcriber">
+  isShown: () => boolean,
+  preferences: () => Pick<VoicePreferences, "hearing" | "transcriber">
 ): void {
-  const local = localModelSchema.safeParse(preferences.transcriber);
-  const model =
-    isShown && preferences.hearing === "transcriber" && local.success
-      ? local.data
-      : null;
-  useEffect(() => {
-    if (model !== null) {
-      void askModel({ action: "warm", model });
+  const model = computed(() => {
+    const current = preferences();
+    const local = localModelSchema.safeParse(current.transcriber);
+    if (!isShown() || current.hearing !== "transcriber" || !local.success) {
+      return null;
     }
-  }, [model]);
+    return local.data;
+  });
+  afterRender(
+    () => [model.value],
+    ([warmModel]) => {
+      if (warmModel !== null) {
+        void askModel({ action: "warm", model: warmModel });
+      }
+    }
+  );
 }

@@ -1,7 +1,6 @@
-import "../../testing/instrument";
-import { cleanup, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { cleanup, render, waitFor, within } from "../../testing/dom";
 import { overlay, Page } from "../../testing/layer-page";
 
 const PAGE_WIDTH = 1000;
@@ -55,7 +54,7 @@ afterEach(() => {
 
 describe("the arrow a dot draws", () => {
   it("is drawn its own way for each text it marks", async () => {
-    render(<Page headline="uppercase" />);
+    render(() => <Page headline="uppercase" />);
 
     const pricing = await dotOf(/overrides uppercase/);
     const plans = await dotOf(/overrides font-bold/);
@@ -64,10 +63,10 @@ describe("the arrow a dot draws", () => {
   });
 
   it("keeps its strokes when another override shows up before its text", async () => {
-    const { rerender } = render(<Page />);
+    const { rerender } = render(() => <Page />);
     const drawn = drawingOf(await dotOf(/overrides font-bold/));
 
-    rerender(<Page headline="uppercase" />);
+    await rerender(() => <Page headline="uppercase" />);
     await dotOf(/overrides uppercase/);
 
     expect(drawingOf(await dotOf(/overrides font-bold/))).toBe(drawn);
@@ -94,7 +93,7 @@ describe("the arrow a dot draws", () => {
     "points at text $place from the side the page has room on",
     async ({ aim, box }) => {
       boxes.set("Plans", box);
-      render(<Page />);
+      render(() => <Page />);
 
       const plans = await dotOf(/overrides font-bold/);
 

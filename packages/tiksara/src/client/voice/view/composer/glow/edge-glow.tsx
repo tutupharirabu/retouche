@@ -1,72 +1,88 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { shallowRef, Teleport } from "vue";
 
 import { REDUCED_MOTION } from "../../../../styles/tokens";
+import { afterRender } from "../../../../view/after-render";
+import { attached } from "../../../../view/attached";
+import { view } from "../../../../view/view";
 import type { VoiceFeed } from "../../../voice";
 import { type GlowLoop, startGlow } from "./glow-loop";
 
-function GlowCanvas({
-  anchor,
-  feed,
-  isOn,
-}: {
+const GlowCanvas = view<{
   anchor: HTMLElement;
   feed: VoiceFeed;
   isOn: boolean;
-}) {
-  const glow = useRef<GlowLoop | null>(null);
-  useEffect(() => {
-    glow.current?.turn(isOn);
-  }, [isOn]);
-  const surface = anchor.closest(".dt-surface");
-  const stage = anchor.closest(".dt-stage");
-  if (!(surface instanceof HTMLElement && stage)) {
-    return null;
-  }
-  return createPortal(
-    <canvas
-      aria-hidden="true"
-      className="dt-voice-glow-canvas"
-      ref={(canvas) => {
-        if (!canvas) {
-          return;
-        }
-        const loop = startGlow(canvas, { anchor, feed, surface });
-        glow.current = loop;
-        return () => {
-          loop?.stop();
-          glow.current = null;
-        };
-      }}
-    />,
-    stage
+}>("GlowCanvas", { anchor: null, feed: null, isOn: null }, (props) => {
+  const glow = shallowRef<GlowLoop | null>(null);
+  afterRender(
+    () => [props.isOn],
+    ([isOn]) => {
+      glow.value?.turn(isOn);
+    }
   );
-}
+  return () => {
+    const { anchor, feed } = props;
+    const surface = anchor.closest(".dt-surface");
+    const stage = anchor.closest(".dt-stage");
+    if (!(surface instanceof HTMLElement && stage instanceof HTMLElement)) {
+      return null;
+    }
+    const start = (node: HTMLElement) => {
+      if (!(node instanceof HTMLCanvasElement)) {
+        return;
+      }
+      const loop = startGlow(node, { anchor, feed, surface });
+      glow.value = loop;
+      return () => {
+        loop?.stop();
+        glow.value = null;
+      };
+    };
+    return (
+      <Teleport to={stage}>
+        <canvas
+          aria-hidden="true"
+          class="dt-voice-glow-canvas"
+          {...attached(start)}
+        />
+      </Teleport>
+    );
+  };
+});
 
-export function EdgeGlow({ feed, isOn }: { feed: VoiceFeed; isOn: boolean }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const isDrawn =
-    "WebGL2RenderingContext" in window && !matchMedia(REDUCED_MOTION).matches;
-  return (
-    <div
-      aria-hidden="true"
-      className="dt-voice-glow"
-      data-on={isOn}
-      ref={(root) => {
-        if (!root) {
-          return;
-        }
-        setAnchor(root);
-        const show = () => {
-          root.style.setProperty("--level", feed.read().level.toFixed(2));
-        };
-        show();
-        return feed.subscribe(show);
-      }}
-    >
-      {isDrawn && anchor && (
-        <GlowCanvas anchor={anchor} feed={feed} isOn={isOn} />
-      )}
-    </div>
-  );
-}
+export const EdgeGlow = view<{ feed: VoiceFeed; isOn: boolean }>(
+  "EdgeGlow",
+  { feed: null, isOn: null },
+  (props) => {
+    const anchor = shallowRef<HTMLElement | null>(null);
+    const isDrawn =
+      "WebGL2RenderingContext" in window && !matchMedia(REDUCED_MOTION).matches;
+    const attachRoot = (root: HTMLElement) => {
+      anchor.value = root;
+      const feed = props.feed;
+      const show = () => {
+        root.style.setProperty("--level", feed.read().level.toFixed(2));
+      };
+      show();
+      const unsubscribe = feed.subscribe(show);
+      return () => {
+        unsubscribe();
+        anchor.value = null;
+      };
+    };
+    return () => {
+      const current = anchor.value;
+      return (
+        <div
+          aria-hidden="true"
+          class="dt-voice-glow"
+          data-on={props.isOn}
+          {...attached(attachRoot)}
+        >
+          {isDrawn && current !== null && (
+            <GlowCanvas anchor={current} feed={props.feed} isOn={props.isOn} />
+          )}
+        </div>
+      );
+    };
+  }
+);

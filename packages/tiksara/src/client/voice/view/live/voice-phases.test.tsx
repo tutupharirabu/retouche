@@ -1,6 +1,6 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { act, render, screen, within } from "../../../testing/dom";
 import { COPY_ALL_NAME } from "../../feedback/copy/copy-button";
 import { VoicePageLayer } from "../../page/voice-page-layer";
 import {
@@ -28,8 +28,6 @@ import { SESSIONS_NAME } from "../spots/voice-head";
 import { VoiceHarness } from "../testing/voice-harness";
 import { VoiceRecording } from "./voice-recording";
 
-afterEach(cleanup);
-
 const PAUSED = /paused/i;
 const SPACE = /space/i;
 const OPEN_PILL = new RegExp(`^${SESSION_NAME}`);
@@ -43,10 +41,10 @@ function voiceIn(phase: RecorderPhase): FakeVoice {
   return fakeVoice({ phase, recordStarts: 1, session });
 }
 
-function pointAtButton(live: FakeVoice["live"]): void {
+async function pointAtButton(live: FakeVoice["live"]): Promise<void> {
   const button = document.createElement("button");
   document.body.append(button);
-  act(() => {
+  await act(() => {
     live({ pointed: button });
   });
 }
@@ -151,7 +149,7 @@ function isNamed(name: string): boolean {
 
 describe("the panel's voice place in every phase", () => {
   it.each(RECORDER_PHASES)("while %s", (phase) => {
-    render(<VoiceHarness voice={voiceIn(phase).voice} />);
+    render(() => <VoiceHarness voice={voiceIn(phase).voice} />);
 
     expect({
       canCopy: isNamed(COPY_ALL_NAME),
@@ -163,7 +161,7 @@ describe("the panel's voice place in every phase", () => {
 
 describe("the recorder in every phase", () => {
   it.each(RECORDER_PHASES)("while %s", (phase) => {
-    render(<DevComposer voice={voiceIn(phase).voice} />);
+    render(() => <DevComposer voice={voiceIn(phase).voice} />);
     const recorder = screen.getByRole("group", { name: "Recorder" });
 
     expect(buttonsIn(recorder)).toStrictEqual(RECORDER[phase]);
@@ -171,10 +169,10 @@ describe("the recorder in every phase", () => {
 });
 
 describe("the recording view in every phase", () => {
-  it.each(RECORDER_PHASES)("while %s", (phase) => {
+  it.each(RECORDER_PHASES)("while %s", async (phase) => {
     const { live, voice } = voiceIn(phase);
-    render(<VoiceRecording voice={voice} />);
-    pointAtButton(live);
+    render(() => <VoiceRecording voice={voice} />);
+    await pointAtButton(live);
     const view = screen.queryByRole("region", { name: "Recording" });
 
     expect(
@@ -190,14 +188,14 @@ describe("the recording view in every phase", () => {
 
 describe("the voice toggle in every phase", () => {
   it.each(RECORDER_PHASES)("the bar's Session while %s", (phase) => {
-    const { container } = render(
+    const { container } = render(() => (
       <VoiceToggle
         isPlaceShown={false}
         onOpen={vi.fn<() => void>()}
         place="bar"
         voice={voiceIn(phase).voice}
       />
-    );
+    ));
     const main = screen.getByRole("button", { name: OPEN_PILL });
 
     expect({
@@ -210,14 +208,14 @@ describe("the voice toggle in every phase", () => {
   it.each(RECORDER_PHASES)(
     "the panel's Session leaves recording to the place while %s",
     (phase) => {
-      const { container } = render(
+      const { container } = render(() => (
         <VoiceToggle
           isPlaceShown={false}
           onOpen={vi.fn<() => void>()}
           place="panel"
           voice={voiceIn(phase).voice}
         />
-      );
+      ));
 
       expect(besidesSession(container)).toStrictEqual([]);
     }
@@ -225,10 +223,10 @@ describe("the voice toggle in every phase", () => {
 });
 
 describe("the page in every phase", () => {
-  it.each(RECORDER_PHASES)("while %s", (phase) => {
+  it.each(RECORDER_PHASES)("while %s", async (phase) => {
     const { live, voice } = voiceIn(phase);
-    const { container } = render(<VoicePageLayer voice={voice} />);
-    pointAtButton(live);
+    const { container } = render(() => <VoicePageLayer voice={voice} />);
+    await pointAtButton(live);
 
     expect({
       isOutlined: container.textContent.includes("<button>"),

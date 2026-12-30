@@ -1,3 +1,5 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import {
   act,
   cleanup,
@@ -5,9 +7,7 @@ import {
   render,
   type RenderResult,
   screen,
-} from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
+} from "../../../../testing/dom";
 import { optionLabels, pickOption } from "../../../../testing/select-field";
 import {
   denyMicrophone,
@@ -46,8 +46,8 @@ function listeningPicker(): HTMLElement {
 }
 
 async function openListening(voice: Voice): Promise<RenderResult> {
-  const shown = render(<VoiceHarness voice={voice} />);
-  fireEvent.click(listeningPicker());
+  const shown = render(() => <VoiceHarness voice={voice} />);
+  await fireEvent.click(listeningPicker());
   await settle();
   return shown;
 }
@@ -57,7 +57,7 @@ describe("the microphones the listening picker offers", () => {
     plugMicrophones(MICROPHONES, { isAllowed: true });
     await openListening(fakeVoice().voice);
 
-    const [systemDefault, ...others] = optionLabels(MICROPHONE_NAME);
+    const [systemDefault, ...others] = await optionLabels(MICROPHONE_NAME);
 
     expect(others).toStrictEqual(MICROPHONES);
     expect(systemDefault).not.toBe("");
@@ -69,7 +69,7 @@ describe("the microphones the listening picker offers", () => {
     });
     await openListening(fakeVoice().voice);
 
-    const [, ...others] = optionLabels(MICROPHONE_NAME);
+    const [, ...others] = await optionLabels(MICROPHONE_NAME);
 
     expect(others).toStrictEqual(["ZV-1", "Desk Mic (USB)"]);
   });
@@ -99,7 +99,7 @@ describe("the microphone level in the listening picker", () => {
 
     expect(openMicrophones()).toStrictEqual(["mic-2"]);
 
-    fireEvent.click(listeningPicker());
+    await fireEvent.click(listeningPicker());
     await settle();
 
     expect(isMicrophoneOpen()).toBeFalsy();
@@ -111,11 +111,14 @@ describe("the microphone level in the listening picker", () => {
 
     expect(isMicrophoneOpen()).toBeFalsy();
 
-    fireEvent.click(screen.getByRole("button", { name: TEST_MICROPHONE_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: TEST_MICROPHONE_NAME })
+    );
     await settle();
 
     expect(isMicrophoneOpen()).toBeTruthy();
-    expect(optionLabels(MICROPHONE_NAME).slice(1)).toStrictEqual(MICROPHONES);
+    const labels = await optionLabels(MICROPHONE_NAME);
+    expect(labels.slice(1)).toStrictEqual(MICROPHONES);
   });
 
   it("says why when the microphone is blocked", async () => {
@@ -123,7 +126,9 @@ describe("the microphone level in the listening picker", () => {
     denyMicrophone();
     await openListening(fakeVoice().voice);
 
-    fireEvent.click(screen.getByRole("button", { name: TEST_MICROPHONE_NAME }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: TEST_MICROPHONE_NAME })
+    );
     await settle();
 
     expect(screen.getByRole("alert").textContent).not.toBe("");

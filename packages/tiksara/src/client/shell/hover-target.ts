@@ -1,45 +1,49 @@
-import { type PointerEvent, useState } from "react";
+import { computed, shallowRef, type ComputedRef, type Ref } from "vue";
 
 interface HoverTargetProps {
-  onBlur: () => void;
-  onFocus: () => void;
-  onPointerOut: (event: PointerEvent<HTMLElement>) => void;
-  onPointerOver: () => void;
+  onFocusin: () => void;
+  onFocusout: () => void;
+  onPointerout: (event: PointerEvent) => void;
+  onPointerover: () => void;
 }
 
-// React skips onPointerEnter when the pointer arrives from the host app's own React tree.
 export function hoverTarget(
   onChange: (isHovered: boolean) => void
 ): HoverTargetProps {
   return {
-    onBlur: () => {
-      onChange(false);
-    },
-    onFocus: () => {
+    onFocusin: () => {
       onChange(true);
     },
-    onPointerOut: (event) => {
+    onFocusout: () => {
+      onChange(false);
+    },
+    onPointerout: (event) => {
       const next = event.relatedTarget;
-      if (!(next instanceof Node && event.currentTarget.contains(next))) {
+      const current = event.currentTarget;
+      if (
+        !(
+          current instanceof HTMLElement &&
+          next instanceof Node &&
+          current.contains(next)
+        )
+      ) {
         onChange(false);
       }
     },
-    onPointerOver: () => {
+    onPointerover: () => {
       onChange(true);
     },
   };
 }
 
 export function useHeldWhileHovered<T>(
-  current: T,
+  current: () => T,
   onChange?: (isHovered: boolean) => void
-): [T, HoverTargetProps] {
-  const [held, setHeld] = useState<T | null>(null);
-  return [
-    held ?? current,
-    hoverTarget((isHovered) => {
-      setHeld((last) => (isHovered ? (last ?? current) : null));
-      onChange?.(isHovered);
-    }),
-  ];
+): [ComputedRef<T>, HoverTargetProps] {
+  const held: Ref<T | null> = shallowRef<T | null>(null);
+  const target = hoverTarget((isHovered) => {
+    held.value = isHovered ? (held.value ?? current()) : null;
+    onChange?.(isHovered);
+  });
+  return [computed(() => held.value ?? current()), target];
 }

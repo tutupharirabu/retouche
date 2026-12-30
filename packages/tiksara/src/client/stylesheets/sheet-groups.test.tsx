@@ -1,27 +1,19 @@
-import { cleanup, render } from "@testing-library/react";
-import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { compileConfig } from "../../rules/find-overrides";
-import { scanOverrides } from "../fiber/scan-overrides";
+import { scanOverrides } from "../overrides/scan-overrides";
 import { addPageSheet } from "../testing/corner-page";
+import { render } from "../testing/dom";
+import { view } from "../view/view";
 
 const options = {
   components: ["Text"],
   config: compileConfig({ components: ["Text"] }),
 };
 
-function Text({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return <p className={className}>{children}</p>;
-}
-
-afterEach(cleanup);
+const Text = view("Text", {}, (_props, { slots }) => () => (
+  <p>{slots.default?.()}</p>
+));
 
 describe("classes styled by the page's own stylesheets", () => {
   it("finds a class whose stylesheet sets type, and none that only lays out", () => {
@@ -29,12 +21,12 @@ describe("classes styled by the page's own stylesheets", () => {
     style.textContent =
       ".eyebrow { letter-spacing: 0.2em; text-transform: uppercase } .stack { display: grid; gap: 8px }";
     document.head.append(style);
-    render(
+    render(() => (
       <main>
-        <Text className="eyebrow">Plans</Text>
-        <Text className="stack">Body</Text>
+        <Text class="eyebrow">Plans</Text>
+        <Text class="stack">Body</Text>
       </main>
-    );
+    ));
     expect(
       scanOverrides(options).map((instance) => ({
         component: instance.component,
@@ -55,12 +47,12 @@ describe("classes styled by the page's own stylesheets", () => {
       ".text-truncate { overflow: hidden; text-overflow: ellipsis }",
     ].join("\n");
     document.head.append(style);
-    render(
+    render(() => (
       <main>
-        <Text className="text-caption text-truncate">Plans</Text>
-        <Text className="text-display">Pricing</Text>
+        <Text class="text-caption text-truncate">Plans</Text>
+        <Text class="text-display">Pricing</Text>
       </main>
-    );
+    ));
     expect(
       scanOverrides(options).map(({ overrides }) =>
         overrides.map(({ groups, label }) => [label, groups])
@@ -82,13 +74,13 @@ describe("design system knobs set by the page's own stylesheets", () => {
       ".roomy { --text-gap: 12px }",
     ].join("\n");
     document.head.append(style);
-    render(
+    render(() => (
       <main>
-        <Text className="loud roomy [--text-gap:4px] [--text-size:18px]">
+        <Text class="loud roomy [--text-gap:4px] [--text-size:18px]">
           Plans
         </Text>
       </main>
-    );
+    ));
     expect(
       scanOverrides(options).map(({ overrides }) =>
         overrides.map(({ groups, label }) => [label, groups])
@@ -114,11 +106,11 @@ describe("knobs read inside a shorthand", () => {
     style.textContent =
       ".text-root { font: var(--text-type) } .serif { --text-type: italic 400 16px/1.5 Georgia }";
     document.head.append(style);
-    render(
+    render(() => (
       <main>
-        <Text className="serif">Plans</Text>
+        <Text class="serif">Plans</Text>
       </main>
-    );
+    ));
     expect(scannedLabels()).toStrictEqual([
       [
         "serif",
@@ -143,7 +135,7 @@ describe("rules written inside other rules", () => {
         String.raw`.md\:text-caption { @media (width >= 48rem) { font-size: 12px } }`,
       ].join("\n")
     );
-    render(<Text className="hover:text-brand md:text-caption">Plans</Text>);
+    render(() => <Text class="hover:text-brand md:text-caption">Plans</Text>);
 
     expect(scannedLabels()).toStrictEqual([
       ["hover:text-brand", ["text-color"]],
@@ -153,7 +145,7 @@ describe("rules written inside other rules", () => {
 
   it("reads a class nested under several parents", () => {
     addPageSheet(".card, .panel { .loud { font-weight: 700 } }");
-    render(<Text className="loud">Plans</Text>);
+    render(() => <Text class="loud">Plans</Text>);
 
     expect(scannedLabels()).toStrictEqual([["loud", ["font-weight"]]]);
   });
@@ -170,7 +162,7 @@ describe("stylesheets the page adopts", () => {
     onTestFinished(() => {
       Reflect.deleteProperty(document, "adoptedStyleSheets");
     });
-    render(<Text className="loud">Plans</Text>);
+    render(() => <Text class="loud">Plans</Text>);
     expect(scannedLabels()).toStrictEqual([["loud", ["font-weight"]]]);
 
     sheet.replaceSync(".loud { font-size: 20px }");
@@ -182,11 +174,11 @@ describe("styling libraries that insert their rules at runtime", () => {
   it("finds a generated class once its rule is inserted, after an earlier scan missed it", () => {
     const style = document.createElement("style");
     document.head.append(style);
-    render(
+    render(() => (
       <main>
-        <Text className="css-1x7f2a">Plans</Text>
+        <Text class="css-1x7f2a">Plans</Text>
       </main>
-    );
+    ));
     expect(scannedLabels()).toStrictEqual([]);
     style.sheet?.insertRule(".css-1x7f2a { font-weight: 700; margin: 4px }");
     expect(scannedLabels()).toStrictEqual([["css-1x7f2a", ["font-weight"]]]);

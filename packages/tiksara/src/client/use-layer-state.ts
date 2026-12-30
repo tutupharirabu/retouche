@@ -1,12 +1,12 @@
-import { useState, useSyncExternalStore } from "react";
+import { type ComputedRef, computed, shallowRef, watch } from "vue";
 import { z } from "zod";
 
 import type { CornerFinding } from "./corners/measure/measure-corners";
 import { useCornerScan } from "./corners/measure/use-corner-scan";
 import { onPageLayoutChange } from "./dots/page-layout";
-import { type CallSite, callSitesOf } from "./fiber/call-sites";
-import { useOverrideScan } from "./fiber/commits/use-override-scan";
-import type { OverrideInstance } from "./fiber/scan-overrides";
+import { type CallSite, callSitesOf } from "./overrides/call-sites";
+import { useOverrideScan } from "./overrides/commits/use-override-scan";
+import type { OverrideInstance } from "./overrides/scan-overrides";
 import { groupByComponent } from "./panel/list/overrides-list";
 import {
   CORNER_LENS,
@@ -14,7 +14,12 @@ import {
   type Lens,
 } from "./panel/property-lenses";
 import { type Picker, usePicker } from "./picker/use-picker";
-import { pickOf, resolveSelection, type Selection } from "./selection";
+import {
+  type Picked,
+  pickOf,
+  resolveSelection,
+  type Selection,
+} from "./selection";
 import {
   type StoredPreference,
   useStoredPreference,
@@ -24,6 +29,7 @@ import {
   type LayerNavigation,
   useLayerNavigation,
 } from "./use-layer-navigation";
+import { useStore } from "./view/use-store";
 
 export interface LayerState {
   areDotsShown: boolean;
@@ -59,40 +65,51 @@ const STORED_DOTS: StoredPreference<boolean> = {
 };
 
 function usePageLayerToggles(rememberDots: boolean | undefined) {
-  const [areDotsShown, setAreDotsShown] = useStoredPreference(
-    STORED_DOTS,
-    rememberDots
-  );
-  return {
-    areDotsShown,
-    toggleDots: () => {
-      setAreDotsShown((shown) => !shown);
-    },
+  const areDotsShown = useStoredPreference(STORED_DOTS, rememberDots);
+  const toggleDots = () => {
+    areDotsShown.value = !areDotsShown.value;
   };
+  return { areDotsShown, toggleDots };
 }
 
 function useSelection(
-  navigation: LayerNavigation,
-  instances: OverrideInstance[]
-): Selection | null {
-  const { element, picked } = navigation;
-  const resolution = picked ? resolveSelection(picked, instances) : null;
-  const isElementGone = useSyncExternalStore(
-    onPageLayoutChange,
-    () => element !== null && !element.isConnected,
-    () => false
-  );
-  if (resolution?.kind === "gone" || isElementGone) {
-    navigation.back();
-    return null;
-  }
-  if (resolution?.kind === "live") {
-    const current = pickOf(resolution.instance, instances);
-    if (current.id !== picked?.id || current.key !== picked.key) {
-      navigation.follow(current);
+  navigation: ComputedRef<LayerNavigation>,
+  instances: ComputedRef<OverrideInstance[]>
+): ComputedRef<Selection | null> {
+  const isElementGone = useStore(onPageLayoutChange, () => {
+    const { element } = navigation.value;
+    return element !== null && !element.isConnected;
+  });
+  const resolution = computed(() => {
+    const picked = navigation.value.picked;
+    return picked ? resolveSelection(picked, instances.value) : null;
+  });
+  const selection = computed<Selection | null>(() => {
+    const current = resolution.value;
+    if (current?.kind === "gone" || isElementGone.value) {
+      return null;
     }
-  }
-  return resolution;
+    return current;
+  });
+  watch(
+    [resolution, isElementGone],
+    () => {
+      const current = resolution.value;
+      if (current?.kind === "gone" || isElementGone.value) {
+        navigation.value.back();
+        return;
+      }
+      if (current?.kind === "live") {
+        const picked: Picked | null = navigation.value.picked;
+        const next = pickOf(current.instance, instances.value);
+        if (picked && (next.id !== picked.id || next.key !== picked.key)) {
+          navigation.value.follow(next);
+        }
+      }
+    },
+    { immediate: true }
+  );
+  return selection;
 }
 
 function siteBeside(
@@ -154,14 +171,16 @@ function siteHolding(
   );
 }
 
+type SiteView = Pick<
+  LayerState,
+  "selectedSite" | "shown" | "shownSites" | "siteNumbers" | "sites"
+>;
+
 function sitesInView(
   instances: OverrideInstance[],
   lens: Lens | null,
   picked: OverrideInstance | null
-): Pick<
-  LayerState,
-  "selectedSite" | "shown" | "shownSites" | "siteNumbers" | "sites"
-> {
+): SiteView {
   const sites = callSitesOf(instances);
   const shownSites = sitesInLens(sites, lens);
   return {
@@ -174,83 +193,117 @@ function sitesInView(
 }
 
 function stepAction(
-  navigation: LayerNavigation,
-  instances: OverrideInstance[],
-  { selectedSite, shownSites }: Pick<LayerState, "selectedSite" | "shownSites">
+  navigation: () => LayerNavigation,
+  instances: () => OverrideInstance[],
+  siteView: () => Pick<LayerState, "selectedSite" | "shownSites">
 ): LayerState["stepBy"] {
   return (delta) => {
+    const { selectedSite, shownSites } = siteView();
+    const list = instances();
     if (!(selectedSite && shownSites.includes(selectedSite))) {
       const end = shownSites.at(delta > 0 ? 0 : -1);
       if (end) {
-        navigation.select(end.lead, instances);
+        navigation().select(end.lead, list);
       }
       return;
     }
     const next = siteBeside(shownSites, selectedSite, delta);
     if (next) {
-      navigation.step(next.lead, instances);
+      navigation().step(next.lead, list);
     }
   };
 }
 
 function instanceActions(
-  navigation: LayerNavigation,
-  instances: OverrideInstance[]
+  navigation: () => LayerNavigation,
+  instances: () => OverrideInstance[]
 ): Pick<LayerState, "pressDot" | "select"> {
   return {
     pressDot: (instance) => {
-      toggleInspection(navigation, instance, instances);
+      toggleInspection(navigation(), instance, instances());
     },
     select: (instance) => {
-      navigation.select(instance, instances);
+      navigation().select(instance, instances());
     },
   };
 }
 
-export function useLayerState(
-  layerConfig: LayerConfig,
-  options: {
-    isVoiceOffered: boolean;
-    rememberDotVisibility: boolean | undefined;
-  }
-): LayerState {
-  const navigation = useLayerNavigation(options.isVoiceOffered);
-  const toggles = usePageLayerToggles(options.rememberDotVisibility);
-  const [hovered, setHovered] = useState<OverrideInstance | null>(null);
-  const [isHolding, setIsHolding] = useState(false);
-  const instances = useOverrideScan({
-    isPaused: isHolding,
-    scan: layerConfig.scan,
-  });
-  const corners = useCornerScan({
-    config: layerConfig.scan?.config ?? null,
-    isPaused: isHolding,
-  });
-  const picker = usePicker(
-    navigation,
-    instances,
-    layerConfig.scan?.components ?? UNLISTED
-  );
-  const resolved = useSelection(navigation, instances);
-  const selection = layerConfig.config ? resolved : null;
-  const picked = selection?.kind === "live" ? selection.instance : null;
-  const siteView = sitesInView(instances, navigation.propertyFilter, picked);
+interface LayerOptions {
+  isVoiceOffered: boolean;
+  rememberDotVisibility: boolean | undefined;
+}
 
-  return {
-    ...toggles,
-    corners,
-    hovered: instances.find(({ id }) => id === hovered?.id) ?? null,
-    instances,
-    isHolding,
-    layerConfig,
-    navigation,
-    picker,
-    ...instanceActions(navigation, instances),
-    ...siteView,
-    selection,
+/** What is on the page, held still while a preview is. */
+function useLayerScan(layerConfig: () => LayerConfig) {
+  const isHolding = shallowRef(false);
+  const instances = useOverrideScan(() => ({
+    isPaused: isHolding.value,
+    scan: layerConfig().scan,
+  }));
+  const corners = useCornerScan(() => ({
+    config: layerConfig().scan?.config ?? null,
+    isPaused: isHolding.value,
+  }));
+  const setIsHolding = (next: boolean) => {
+    isHolding.value = next;
+  };
+  return { corners, instances, isHolding, setIsHolding };
+}
+
+function useSiteView(
+  layerConfig: () => LayerConfig,
+  navigation: ComputedRef<LayerNavigation>,
+  instances: ComputedRef<OverrideInstance[]>
+) {
+  const resolved = useSelection(navigation, instances);
+  return computed(() => {
+    const selection = layerConfig().config ? resolved.value : null;
+    const picked = selection?.kind === "live" ? selection.instance : null;
+    const lens = navigation.value.propertyFilter;
+    return { ...sitesInView(instances.value, lens, picked), selection };
+  });
+}
+
+export function useLayerState(
+  layerConfig: () => LayerConfig,
+  options: () => LayerOptions
+): ComputedRef<LayerState> {
+  const navigation = useLayerNavigation(() => options().isVoiceOffered);
+  const { areDotsShown, toggleDots } = usePageLayerToggles(
+    options().rememberDotVisibility
+  );
+  const hovered = shallowRef<OverrideInstance | null>(null);
+  const setHovered = (instance: OverrideInstance | null) => {
+    hovered.value = instance;
+  };
+  const scan = useLayerScan(layerConfig);
+  const { corners, instances, isHolding, setIsHolding } = scan;
+  const current = () => navigation.value;
+  const listed = () => instances.value;
+  const picker = usePicker(
+    current,
+    listed,
+    () => layerConfig().scan?.components ?? UNLISTED
+  );
+  const siteView = useSiteView(layerConfig, navigation, instances);
+  const actions = {
+    ...instanceActions(current, listed),
     setHovered,
     setIsHolding,
-    shownCorners: cornersInLens(corners, navigation.propertyFilter),
-    stepBy: stepAction(navigation, instances, siteView),
+    stepBy: stepAction(current, listed, () => siteView.value),
+    toggleDots,
   };
+  return computed(() => ({
+    ...actions,
+    ...siteView.value,
+    areDotsShown: areDotsShown.value,
+    corners: corners.value,
+    hovered: instances.value.find(({ id }) => id === hovered.value?.id) ?? null,
+    instances: instances.value,
+    isHolding: isHolding.value,
+    layerConfig: layerConfig(),
+    navigation: navigation.value,
+    picker: picker.value,
+    shownCorners: cornersInLens(corners.value, navigation.value.propertyFilter),
+  }));
 }

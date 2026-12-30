@@ -288,7 +288,7 @@ describe("props that are not a class string", () => {
 });
 
 describe("what an inline style sets", () => {
-  it("ignores style values React never applies", () => {
+  it("ignores style values the browser never applies", () => {
     expect(
       labelsFound("Text", {
         style: {

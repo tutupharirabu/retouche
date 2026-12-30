@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type Ref, shallowRef, useId } from "vue";
 
 import {
   TRANSCRIBER_PROVIDER_NAMES,
@@ -7,6 +7,8 @@ import {
 } from "../../../../protocol";
 import { AlertIcon } from "../../../shell/icons";
 import { InfoTip } from "../../../shell/info-tip";
+import { afterRender } from "../../../view/after-render";
+import { view } from "../../../view/view";
 import type { Voice } from "../../voice";
 import { Choice } from "./choice";
 
@@ -56,219 +58,262 @@ interface KeyFormProps {
   voice: Voice;
 }
 
-export function KeyReason({ id, reason }: { id: string; reason: string }) {
-  return (
-    <p className="dt-voice-reason" id={id} role="alert">
-      <AlertIcon />
-      <span>{reason}</span>
-    </p>
-  );
-}
-
-function KeyField({ isAsked, onType, provider, reason, value }: KeyFieldProps) {
-  const keyId = useId();
-  const tipId = useId();
-  const reasonId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (isAsked) {
-      inputRef.current?.focus({ preventScroll: true });
+function useFocusWhen(
+  isWanted: () => boolean,
+  elementRef: Ref<HTMLElement | null>
+): void {
+  afterRender(
+    () => [isWanted()],
+    ([isWantedNow]) => {
+      if (isWantedNow) {
+        elementRef.value?.focus({ preventScroll: true });
+      }
     }
-  }, [isAsked]);
-  return (
-    <>
-      <span className="dt-voice-field">
-        <span className="dt-voice-choice-head">
-          <label htmlFor={keyId}>{KEY_NAME}</label>
-          <InfoTip about={KEY_NAME} id={tipId}>
-            Kept on this computer for every project, never in the repo.
-          </InfoTip>
-        </span>
-        <input
-          aria-describedby={reason === null ? tipId : `${reasonId} ${tipId}`}
-          aria-invalid={reason !== null}
-          autoComplete="off"
-          className="dt-voice-key-input"
-          id={keyId}
-          onChange={(event) => {
-            onType(event.target.value);
-          }}
-          placeholder={KEY_PLACEHOLDERS[provider]}
-          ref={inputRef}
-          required
-          spellCheck={false}
-          type="password"
-          value={value}
-        />
-      </span>
-      {reason === null ? (
-        <p className="dt-voice-hint">
-          <a href={KEY_PAGES[provider]} rel="noreferrer" target="_blank">
-            Get a {TRANSCRIBER_PROVIDER_NAMES[provider]} key
-          </a>
-        </p>
-      ) : (
-        <KeyReason id={reasonId} reason={reason} />
-      )}
-    </>
   );
 }
 
-function KeyActions({
-  isSaving,
-  onCancel,
-  provider,
-}: {
+export const KeyReason = view<{ id: string; reason: string }>(
+  "KeyReason",
+  { id: null, reason: null },
+  (props) => () => (
+    <p class="dt-voice-reason" id={props.id} role="alert">
+      <AlertIcon />
+      <span>{props.reason}</span>
+    </p>
+  )
+);
+
+const KeyHint = view<{
+  provider: TranscriberProvider;
+  reason: string | null;
+  reasonId: string;
+}>(
+  "KeyHint",
+  { provider: null, reason: null, reasonId: null },
+  (props) => () => {
+    const { provider, reason, reasonId } = props;
+    if (reason !== null) {
+      return <KeyReason id={reasonId} reason={reason} />;
+    }
+    return (
+      <p class="dt-voice-hint">
+        <a href={KEY_PAGES[provider]} rel="noreferrer" target="_blank">
+          Get a {TRANSCRIBER_PROVIDER_NAMES[provider]} key
+        </a>
+      </p>
+    );
+  }
+);
+
+const KeyField = view<KeyFieldProps>(
+  "KeyField",
+  { isAsked: null, onType: null, provider: null, reason: null, value: null },
+  (props) => {
+    const keyId = useId();
+    const tipId = useId();
+    const reasonId = useId();
+    const inputRef = shallowRef<HTMLInputElement | null>(null);
+    useFocusWhen(() => props.isAsked, inputRef);
+    return () => {
+      const { onType, provider, reason, value } = props;
+      return (
+        <>
+          <span class="dt-voice-field">
+            <span class="dt-voice-choice-head">
+              <label for={keyId}>{KEY_NAME}</label>
+              <InfoTip about={KEY_NAME} id={tipId}>
+                Kept on this computer for every project, never in the repo.
+              </InfoTip>
+            </span>
+            <input
+              aria-describedby={
+                reason === null ? tipId : `${reasonId} ${tipId}`
+              }
+              aria-invalid={reason !== null}
+              autocomplete="off"
+              class="dt-voice-key-input"
+              id={keyId}
+              onInput={(event) => {
+                if (event.target instanceof HTMLInputElement) {
+                  onType(event.target.value);
+                }
+              }}
+              placeholder={KEY_PLACEHOLDERS[provider]}
+              ref={inputRef}
+              required
+              spellcheck={false}
+              type="password"
+              value={value}
+            />
+          </span>
+          <KeyHint provider={provider} reason={reason} reasonId={reasonId} />
+        </>
+      );
+    };
+  }
+);
+
+const KeyActions = view<{
   isSaving: boolean;
   onCancel: () => void;
   provider: TranscriberProvider;
-}) {
-  return (
-    <div className="dt-voice-key-actions">
-      <button
-        aria-busy={isSaving}
-        className="dt-btn"
-        data-variant="primary"
-        type="submit"
-      >
-        <span>
-          {isSaving
-            ? `Checking with ${TRANSCRIBER_PROVIDER_NAMES[provider]}…`
-            : SAVE_KEY_NAME}
-        </span>
-      </button>
-      <button className="dt-btn" onClick={onCancel} type="button">
-        <span>Cancel</span>
-      </button>
-    </div>
-  );
-}
+}>(
+  "KeyActions",
+  { isSaving: null, onCancel: null, provider: null },
+  (props) => () => {
+    const { isSaving, onCancel, provider } = props;
+    return (
+      <div class="dt-voice-key-actions">
+        <button
+          aria-busy={isSaving}
+          class="dt-btn"
+          data-variant="primary"
+          type="submit"
+        >
+          <span>
+            {isSaving
+              ? `Checking with ${TRANSCRIBER_PROVIDER_NAMES[provider]}…`
+              : SAVE_KEY_NAME}
+          </span>
+        </button>
+        <button class="dt-btn" onClick={onCancel} type="button">
+          <span>Cancel</span>
+        </button>
+      </div>
+    );
+  }
+);
 
-function useKeyEntry({ onClose, onSaved, voice }: KeyFormProps) {
-  const [draft, setDraft] = useState<KeyDraft>({
+function useKeyEntry(props: KeyFormProps) {
+  const draft = shallowRef<KeyDraft>({
     key: "",
     provider: TRANSCRIBER_PROVIDERS[0],
   });
-  const [reason, setReason] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+  const reason = shallowRef<string | null>(null);
+  const isSaving = shallowRef(false);
   const edit = (next: Partial<KeyDraft>) => {
-    setDraft((current) => ({ ...current, ...next }));
-    setReason(null);
+    draft.value = { ...draft.value, ...next };
+    reason.value = null;
   };
   const submit = async () => {
-    if (isSaving) {
+    if (isSaving.value) {
       return;
     }
-    setIsSaving(true);
-    const refusal = await voice.actions.saveKey(
-      draft.provider,
-      draft.key.trim()
+    isSaving.value = true;
+    const refusal = await props.voice.actions.saveKey(
+      draft.value.provider,
+      draft.value.key.trim()
     );
-    setIsSaving(false);
-    setReason(refusal);
+    isSaving.value = false;
+    reason.value = refusal;
     if (refusal === null) {
-      onClose();
-      onSaved();
+      props.onClose();
+      props.onSaved();
     }
   };
   return { draft, edit, isSaving, reason, submit };
 }
 
-function KeyForm(props: KeyFormProps) {
-  const { isAsked, onClose } = props;
-  const { draft, edit, isSaving, reason, submit } = useKeyEntry(props);
-  return (
-    <form
-      className="dt-voice-key"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      <Choice
-        about={null}
-        name={PROVIDER_NAME}
-        onPick={(provider) => {
-          edit({ provider });
-        }}
-        options={PROVIDER_OPTIONS}
-        value={draft.provider}
-      />
-      <KeyField
-        isAsked={isAsked}
-        onType={(key) => {
-          edit({ key });
-        }}
-        provider={draft.provider}
-        reason={reason}
-        value={draft.key}
-      />
-      <KeyActions
-        isSaving={isSaving}
-        onCancel={onClose}
-        provider={draft.provider}
-      />
-    </form>
-  );
-}
-
-function AddKey({
-  isReturned,
-  onAdd,
-}: {
-  isReturned: boolean;
-  onAdd: () => void;
-}) {
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (isReturned) {
-      buttonRef.current?.focus({ preventScroll: true });
-    }
-  }, [isReturned]);
-  return (
-    <button
-      className="dt-voice-link dt-voice-add-key"
-      onClick={onAdd}
-      ref={buttonRef}
-      type="button"
-    >
-      <span>{ADD_KEY_NAME}</span>
-    </button>
-  );
-}
-
-export function TranscriberKey({
-  onSaved,
-  voice,
-}: {
-  onSaved: () => void;
-  voice: Voice;
-}) {
-  const [opening, setOpening] = useState<Opening>(
-    voice.hearings.length === 0 ? "needed" : "closed"
-  );
-  const hasKey = voice.transcribers.some(({ source }) => source !== "local");
-  if (!voice.canAddKey || hasKey) {
-    return null;
+const KeyForm = view<KeyFormProps>(
+  "KeyForm",
+  { isAsked: null, onClose: null, onSaved: null, voice: null },
+  (props) => {
+    const { draft, edit, isSaving, reason, submit } = useKeyEntry(props);
+    return () => {
+      const { isAsked, onClose } = props;
+      return (
+        <form
+          class="dt-voice-key"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <Choice
+            about={null}
+            name={PROVIDER_NAME}
+            onPick={(value) => {
+              const provider = TRANSCRIBER_PROVIDERS.find(
+                (item) => item === value
+              );
+              if (provider !== undefined) {
+                edit({ provider });
+              }
+            }}
+            options={PROVIDER_OPTIONS}
+            value={draft.value.provider}
+          />
+          <KeyField
+            isAsked={isAsked}
+            onType={(key) => {
+              edit({ key });
+            }}
+            provider={draft.value.provider}
+            reason={reason.value}
+            value={draft.value.key}
+          />
+          <KeyActions
+            isSaving={isSaving.value}
+            onCancel={onClose}
+            provider={draft.value.provider}
+          />
+        </form>
+      );
+    };
   }
-  if (opening === "closed" || opening === "returned") {
-    return (
-      <AddKey
-        isReturned={opening === "returned"}
-        onAdd={() => {
-          setOpening("asked");
-        }}
-      />
+);
+
+const AddKey = view<{ isReturned: boolean; onAdd: () => void }>(
+  "AddKey",
+  { isReturned: null, onAdd: null },
+  (props) => {
+    const buttonRef = shallowRef<HTMLButtonElement | null>(null);
+    useFocusWhen(() => props.isReturned, buttonRef);
+    return () => (
+      <button
+        class="dt-voice-link dt-voice-add-key"
+        onClick={props.onAdd}
+        ref={buttonRef}
+        type="button"
+      >
+        <span>{ADD_KEY_NAME}</span>
+      </button>
     );
   }
-  return (
-    <KeyForm
-      isAsked={opening === "asked"}
-      onClose={() => {
-        setOpening("returned");
-      }}
-      onSaved={onSaved}
-      voice={voice}
-    />
+);
+
+export const TranscriberKey = view<{
+  onSaved: () => void;
+  voice: Voice;
+}>("TranscriberKey", { onSaved: null, voice: null }, (props) => {
+  const opening = shallowRef<Opening>(
+    props.voice.hearings.length === 0 ? "needed" : "closed"
   );
-}
+  return () => {
+    const { onSaved, voice } = props;
+    const hasKey = voice.transcribers.some(({ source }) => source !== "local");
+    if (!voice.canAddKey || hasKey) {
+      return null;
+    }
+    if (opening.value === "closed" || opening.value === "returned") {
+      return (
+        <AddKey
+          isReturned={opening.value === "returned"}
+          onAdd={() => {
+            opening.value = "asked";
+          }}
+        />
+      );
+    }
+    return (
+      <KeyForm
+        isAsked={opening.value === "asked"}
+        onClose={() => {
+          opening.value = "returned";
+        }}
+        onSaved={onSaved}
+        voice={voice}
+      />
+    );
+  };
+});

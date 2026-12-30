@@ -1,9 +1,11 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties } from "vue";
 
-import { callSiteKey, overrideLabels } from "../fiber/call-sites";
-import type { OverrideInstance } from "../fiber/scan-overrides";
 import { presence } from "../motion/presence";
+import { callSiteKey, overrideLabels } from "../overrides/call-sites";
+import type { OverrideInstance } from "../overrides/scan-overrides";
 import { useHeldWhileHovered } from "../shell/hover-target";
+import { attached } from "../view/attached";
+import { view } from "../view/view";
 import { DotArrow } from "./arrow/dot-arrow";
 import { useIsScrolling } from "./page-layout";
 import type { DotAnchor } from "./use-dot-anchors";
@@ -34,31 +36,28 @@ function dotStyle({
   };
 }
 
-function DotFace({
-  instance,
-  labels,
-  number,
-}: {
+const DotFace = view<{
   instance: OverrideInstance;
   labels: string;
   number: number | undefined;
-}) {
+}>("DotFace", { instance: null, labels: null, number: null }, (props) => () => {
+  const { instance } = props;
   return (
     <>
       <DotArrow seed={String(instance.id)} />
       <span
         aria-hidden="true"
-        className="dt-dot-chip"
+        class="dt-dot-chip"
         data-component={instance.component}
       >
-        <span>{labels}</span>
+        <span>{props.labels}</span>
       </span>
-      <span aria-hidden="true" className="dt-dot-pin">
-        {number}
+      <span aria-hidden="true" class="dt-dot-pin">
+        {props.number}
       </span>
     </>
   );
-}
+});
 
 function firstOfEachSite(anchors: DotAnchor[]): Set<number> {
   const firsts = new Map<string, number>();
@@ -93,70 +92,107 @@ interface DotProps {
   onSelect: (instance: OverrideInstance) => void;
 }
 
-function Dot({ anchor, index, isOut, number, ...dot }: DotProps) {
-  const { instance } = anchor;
-  const labels = overrideLabels(instance);
-  const [place, hover] = useHeldWhileHovered(
-    { aim: anchor.aim, side: anchor.side, x: anchor.x, y: anchor.y },
-    (isHovered) => {
-      dot.onHover(isHovered ? instance : null);
-    }
-  );
-  return (
-    <button
-      aria-label={`${number ?? ""} ${instance.component} overrides ${labels}`.trim()}
-      aria-pressed={dot.isSelected}
-      className="dt-dot"
-      data-aim={place.aim}
-      data-hovered={dot.isHovered}
-      data-numbered={dot.isNumbered}
-      data-out={isOut}
-      data-same-site={dot.isSameSite}
-      data-side={place.side}
-      inert={isOut}
-      onClick={() => {
-        dot.onSelect(instance);
-      }}
-      {...hover}
-      ref={presence}
-      style={dotStyle({ ...anchor, ...place, index })}
-      type="button"
-    >
-      <DotFace instance={instance} labels={labels} number={number} />
-    </button>
-  );
-}
-
-export function OverrideDots({
-  anchors,
-  hovered,
-  onHover,
-  onSelect,
-  selectedId,
-  shown,
-  siteNumbers,
-}: OverrideDotsProps) {
-  const shownIds = idsToShow(shown, useIsScrolling());
-  const hoveredSite = hovered ? callSiteKey(hovered) : null;
-  const numbered = firstOfEachSite(anchors);
-
-  return anchors.map((anchor, index) => {
-    const { id } = anchor.instance;
-    const site = callSiteKey(anchor.instance);
-    return (
-      <Dot
-        anchor={anchor}
-        index={index}
-        isHovered={id === hovered?.id}
-        isNumbered={numbered.has(id)}
-        isOut={!shownIds.has(id)}
-        isSameSite={hoveredSite === site}
-        isSelected={id === selectedId}
-        key={id}
-        number={siteNumbers.get(site)}
-        onHover={onHover}
-        onSelect={onSelect}
-      />
+const Dot = view<DotProps>(
+  "Dot",
+  {
+    anchor: null,
+    index: null,
+    isHovered: null,
+    isNumbered: null,
+    isOut: null,
+    isSameSite: null,
+    isSelected: null,
+    number: null,
+    onHover: null,
+    onSelect: null,
+  },
+  (props) => {
+    const [place, hover] = useHeldWhileHovered(
+      () => {
+        const { aim, side, x, y } = props.anchor;
+        return { aim, side, x, y };
+      },
+      (isHovered) => {
+        props.onHover(isHovered ? props.anchor.instance : null);
+      }
     );
-  });
-}
+    return () => {
+      const { anchor, index, isOut, number } = props;
+      const { instance } = anchor;
+      const labels = overrideLabels(instance);
+      return (
+        <button
+          aria-label={`${number ?? ""} ${instance.component} overrides ${labels}`.trim()}
+          aria-pressed={props.isSelected}
+          class="dt-dot"
+          data-aim={place.value.aim}
+          data-hovered={props.isHovered}
+          data-numbered={props.isNumbered}
+          data-out={isOut}
+          data-same-site={props.isSameSite}
+          data-side={place.value.side}
+          inert={isOut}
+          onClick={() => {
+            props.onSelect(instance);
+          }}
+          {...hover}
+          {...attached(presence)}
+          style={dotStyle({ ...anchor, ...place.value, index })}
+          type="button"
+        >
+          <DotFace instance={instance} labels={labels} number={number} />
+        </button>
+      );
+    };
+  }
+);
+
+export const OverrideDots = view<OverrideDotsProps>(
+  "OverrideDots",
+  {
+    anchors: null,
+    hovered: null,
+    onHover: null,
+    onSelect: null,
+    selectedId: null,
+    shown: null,
+    siteNumbers: null,
+  },
+  (props) => {
+    const isScrolling = useIsScrolling();
+    return () => {
+      const {
+        anchors,
+        hovered,
+        onHover,
+        onSelect,
+        selectedId,
+        shown,
+        siteNumbers,
+      } = props;
+      const shownIds = idsToShow(shown, isScrolling.value);
+      const hoveredSite = hovered ? callSiteKey(hovered) : null;
+      const numbered = firstOfEachSite(anchors);
+
+      return anchors.map((anchor, index) => {
+        const { id } = anchor.instance;
+        const site = callSiteKey(anchor.instance);
+        return (
+          <Dot
+            anchor={anchor}
+            index={index}
+            isHovered={id === hovered?.id}
+            isNumbered={numbered.has(id)}
+            isOut={!shownIds.has(id)}
+            isSameSite={hoveredSite === site}
+            isSelected={id === selectedId}
+            key={id}
+            number={siteNumbers.get(site)}
+            onHover={onHover}
+            onSelect={onSelect}
+          />
+        );
+      });
+    };
+  }
+);

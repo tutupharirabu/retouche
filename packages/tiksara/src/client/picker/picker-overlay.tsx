@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { shallowRef } from "vue";
 
 import { ElementOutline } from "../dots/element-outline";
 import type { Dock } from "../surface/use-dock";
+import { view } from "../view/view";
 import { matchesHotkey } from "./aim/keyboard";
 import { COMPONENT_NAMING } from "./element/located-sites";
 import { locate } from "./notes/element-context";
@@ -45,64 +46,81 @@ function pickingOf(picker: Picker): Picking {
   };
 }
 
-/** What the notes draw over the page: their markers, and an outline around what the open one is about. */
-function NotesOnPage({ picker: { isPicking, notes } }: { picker: Picker }) {
-  const pageRef = useRef<HTMLDivElement>(null);
-  const { card, list, open } = notes;
-  const noted = card?.element ?? null;
-  return (
-    <div className="dt-notes-page" ref={pageRef}>
-      {list.length > 0 && (
-        <NoteMarkers
-          isPicking={isPicking}
-          layerRef={pageRef}
-          list={list}
-          noted={noted}
-          onOpen={({ element, id }) => {
-            open({ element, noteId: id });
-          }}
-          openId={card?.noteId ?? null}
-        />
-      )}
-      <ElementOutline
-        kind="picked"
-        layerRef={pageRef}
-        node={noted}
-        tone="note"
-      />
-    </div>
-  );
+interface NotesOnPageProps {
+  picker: Picker;
 }
 
-export function PickerOverlay({
-  dock,
-  isPanelOpen,
-  picker,
-}: {
+/** What the notes draw over the page: their markers, and an outline around what the open one is about. */
+const NotesOnPage = view<NotesOnPageProps>(
+  "NotesOnPage",
+  { picker: null },
+  (props) => {
+    const pageRef = shallowRef<HTMLDivElement | null>(null);
+
+    return () => {
+      const { isPicking, notes } = props.picker;
+      const { card, list, open } = notes;
+      const noted = card?.element ?? null;
+      return (
+        <div class="dt-notes-page" ref={pageRef}>
+          {list.length > 0 && (
+            <NoteMarkers
+              isPicking={isPicking}
+              layerRef={pageRef}
+              list={list}
+              noted={noted}
+              onOpen={({ element, id }) => {
+                open({ element, noteId: id });
+              }}
+              openId={card?.noteId ?? null}
+            />
+          )}
+          <ElementOutline
+            kind="picked"
+            layerRef={pageRef}
+            node={noted}
+            tone="note"
+          />
+        </div>
+      );
+    };
+  }
+);
+
+interface PickerOverlayProps {
   dock: Dock;
   isPanelOpen: boolean;
   picker: Picker;
-}) {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const { card } = picker.notes;
-
-  return (
-    <>
-      {picker.isPicking && <PickLayer picking={pickingOf(picker)} />}
-      <NotesOnPage picker={picker} />
-      <div className="dt-card-page" ref={cardRef}>
-        {card && (
-          <NoteCard
-            card={card}
-            key={card.opening}
-            layerRef={cardRef}
-            picker={picker}
-          />
-        )}
-      </div>
-      <TrayDock dock={dock} isPanelOpen={isPanelOpen}>
-        <NotesTray picker={picker} />
-      </TrayDock>
-    </>
-  );
 }
+
+export const PickerOverlay = view<PickerOverlayProps>(
+  "PickerOverlay",
+  { dock: null, isPanelOpen: null, picker: null },
+  (props) => {
+    const cardRef = shallowRef<HTMLDivElement | null>(null);
+
+    return () => {
+      const { dock, isPanelOpen, picker } = props;
+      const { card } = picker.notes;
+      return (
+        <>
+          {picker.isPicking && <PickLayer picking={pickingOf(picker)} />}
+          <NotesOnPage picker={picker} />
+          <div class="dt-card-page" ref={cardRef}>
+            {card && (
+              <NoteCard
+                card={card}
+                key={card.opening}
+                layerRef={cardRef}
+                picker={picker}
+              />
+            )}
+          </div>
+          <TrayDock dock={dock} isPanelOpen={isPanelOpen}>
+            <NotesTray picker={picker} />
+          </TrayDock>
+        </>
+      );
+    };
+  }
+);

@@ -1,11 +1,11 @@
 # Tiksara
 
-Based on [Retouche](https://github.com/damien-schneider/retouche) by Damien Schneider (MIT). Not an official version.
+Based on [Retouche](https://github.com/damien-schneider/retouche) by Damien Schneider (MIT).
 
 A dev overlay for Vue 3 apps, Nuxt included. It puts a dot on every element whose call site overrides your design system's typography, and on every nested corner that doesn't fit the corner it sits in.
 
 <p align="center">
-  <img src=".github/assets/tiksara-inspector.png" alt="A Vue page with numbered orange arrows on its overridden texts. The Tiksara panel on the left inspects the first Heading override: text-5xl 48px replaced by text-6xl 60px, traced from the call site in App.vue to the component's own template" width="100%">
+  <img src=".github/assets/tiksara-inspector.png" alt="A Vue page with numbered ochre arrows on its overridden texts. The Tiksara panel on the left inspects the first Heading override: text-5xl 48px replaced by text-6xl 60px, traced from the call site in App.vue to the component's own template" width="100%">
 </p>
 
 `<Heading class="text-6xl">` compiles, passes review, and quietly forks the type scale. Tiksara reads the rendered Vue component tree, finds every `class` and `style` that changes the typography of a component you listed, and marks it on the page. Click a dot to see the call site, the component it overrides, and a before/after diff measured in the browser. Then fix the call site, or keep the override.
@@ -14,7 +14,7 @@ Building with React? Use [the original Retouche by Damien Schneider](https://git
 
 ## Requirements
 
-Vue 3 with Vite, or Nuxt on its default Vite builder. Tiksara was tried on Vue 3.5 and Nuxt 4. It reads fields Vue keeps for itself, so another version may need a fix.
+Vue 3.5 or later 3.x with Vite, or Nuxt on its default Vite builder. Tiksara was tried on Vue 3.5 and Nuxt 4. It reads fields Vue keeps for itself, so another version may need a fix.
 
 ## Install
 
@@ -33,7 +33,7 @@ Then, in your app:
 npm install -D /path/to/tiksara/packages/tiksara/tiksara.tgz
 ```
 
-The overlay draws itself with React, in a root of its own, so npm installs React next to it. Your app doesn't use it, and neither reaches your production build when you mount the overlay as shown below.
+The overlay draws itself with the Vue your app already has, in an app of its own. It doesn't reach your production build when you mount it as shown below.
 
 To have a coding agent do the setup, run `bun run --silent prompt` in the clone and paste what it prints into your agent.
 
@@ -132,9 +132,11 @@ What it can't do yet is in [Limits](docs/how-it-works.md#limits).
 | [Voice sessions](docs/voice.md) | Record feedback by voice, have an agent apply it as you talk, and set up writers and speech-to-text |
 | [Configuration](docs/configuration.md) | Look up every config field, dev server option and security header |
 | [How it works](docs/how-it-works.md) | See how overrides are detected and measured in Vue, and the limits |
-| [Recording on a deployed site](docs/live.md) | See why this feature isn't available for Vue yet |
-| [Contributing](CONTRIBUTING.md) | See the commands and find your way around the repository |
+
+## Contributing
+
+Bug reports and small fixes are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the conventions, and the [code of conduct](CODE_OF_CONDUCT.md) applies. Report a vulnerability privately, the way [SECURITY.md](SECURITY.md) describes.
 
 ## License
 
-[MIT](LICENSE). The original work is copyright Damien Schneider. Bundled third-party code is listed in [THIRD-PARTY-NOTICES.md](packages/tiksara/THIRD-PARTY-NOTICES.md).
+[MIT](LICENSE)

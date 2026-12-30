@@ -1,9 +1,9 @@
-import { Popover } from "@base-ui/react/popover";
-import { type RefObject, use, useId, useRef, useState } from "react";
+import { shallowRef, useId } from "vue";
 
 import type { CatalogAgent } from "../../../../../protocol";
+import { Popover, popoverTrigger } from "../../../../shell/floating/popover";
 import { PlusIcon } from "../../../../shell/icons";
-import { PopupContainer } from "../../../../shell/portal/overlay-root";
+import { view } from "../../../../view/view";
 import { CopyButton } from "../../../feedback/copy/copy-button";
 import type { Copier } from "../../../feedback/copy/use-copier";
 
@@ -11,38 +11,46 @@ export const CATALOG_NAME = "Agents you can install";
 export const COPY_INSTALL_NAME = "Copy install command";
 export const CATALOG_SEARCH_NAME = "Search agents";
 
-const CATALOG_GAP = 6;
-const CATALOG_EDGE_MARGIN = 8;
+const CATALOG_PLACING = {
+  align: "end",
+  collisionPadding: 8,
+  side: "bottom",
+  sideOffset: 6,
+} as const;
 
-export function InstallCommand({
-  copier,
-  entry,
-}: {
+interface CatalogProps {
   copier: Copier;
-  entry: CatalogAgent;
-}) {
-  const { install, url } = entry;
-  if (install !== null) {
-    return (
-      <span className="dt-voice-hint dt-voice-install">
-        <code>{install}</code>
-        <CopyButton
-          copier={copier}
-          label={`${COPY_INSTALL_NAME} for ${entry.name}`}
-          request={{ format: () => install, items: [], key: entry.id }}
-          variant="icon"
-        />
+  entries: CatalogAgent[];
+}
+
+export const InstallCommand = view<{ copier: Copier; entry: CatalogAgent }>(
+  "InstallCommand",
+  { copier: null, entry: null },
+  (props) => () => {
+    const { copier, entry } = props;
+    const { install, url } = entry;
+    if (install !== null) {
+      return (
+        <span class="dt-voice-hint dt-voice-install">
+          <code>{install}</code>
+          <CopyButton
+            copier={copier}
+            label={`${COPY_INSTALL_NAME} for ${entry.name}`}
+            request={{ format: () => install, items: [], key: entry.id }}
+            variant="icon"
+          />
+        </span>
+      );
+    }
+    return url === null ? null : (
+      <span class="dt-voice-hint">
+        <a href={url} rel="noreferrer" target="_blank">
+          How to install {entry.name}
+        </a>
       </span>
     );
   }
-  return url === null ? null : (
-    <span className="dt-voice-hint">
-      <a href={url} rel="noreferrer" target="_blank">
-        How to install {entry.name}
-      </a>
-    </span>
-  );
-}
+);
 
 // Every word typed must appear in the agent's name or in what it says it is.
 function mentionsEvery(entry: CatalogAgent, query: string): boolean {
@@ -54,108 +62,107 @@ function mentionsEvery(entry: CatalogAgent, query: string): boolean {
     .every((word) => text.includes(word));
 }
 
-function CatalogEntries({
-  copier,
-  entries,
-  listId,
-}: {
-  copier: Copier;
-  entries: CatalogAgent[];
-  listId: string;
-}) {
-  return (
-    <ul aria-label={CATALOG_NAME} id={listId}>
-      {entries.map((entry) => (
+const CatalogEntries = view<CatalogProps & { listId: string }>(
+  "CatalogEntries",
+  { copier: null, entries: null, listId: null },
+  (props) => () => (
+    <ul aria-label={CATALOG_NAME} id={props.listId}>
+      {props.entries.map((entry) => (
         <li key={entry.id}>
-          <span className="dt-voice-catalog-name">{entry.name}</span>
+          <span class="dt-voice-catalog-name">{entry.name}</span>
           {entry.description !== "" && (
-            <span className="dt-voice-hint">{entry.description}</span>
+            <span class="dt-voice-hint">{entry.description}</span>
           )}
-          <InstallCommand copier={copier} entry={entry} />
+          <InstallCommand copier={props.copier} entry={entry} />
         </li>
       ))}
     </ul>
-  );
-}
+  )
+);
 
-function CatalogList({
-  copier,
-  entries,
-  searchRef,
-}: {
-  copier: Copier;
-  entries: CatalogAgent[];
-  searchRef: RefObject<HTMLInputElement | null>;
-}) {
-  const listId = useId();
-  const [query, setQuery] = useState("");
-  const found = entries.filter((entry) => mentionsEvery(entry, query));
-  return (
-    <div className="dt-voice-catalog">
-      <input
-        aria-controls={listId}
-        aria-label={CATALOG_SEARCH_NAME}
-        autoComplete="off"
-        className="dt-voice-key-input dt-voice-catalog-search"
-        onChange={(event) => {
-          setQuery(event.target.value);
-        }}
-        placeholder={CATALOG_SEARCH_NAME}
-        ref={searchRef}
-        spellCheck={false}
-        type="search"
-        value={query}
-      />
-      <p className="dt-voice-hint">Once installed, they show up in Agent.</p>
-      {found.length > 0 ? (
-        <CatalogEntries copier={copier} entries={found} listId={listId} />
-      ) : (
-        <p className="dt-voice-hint" role="status">
-          No agent matches “{query.trim()}”.
-        </p>
-      )}
-    </div>
-  );
-}
-
-export function CatalogButton({
-  copier,
-  entries,
-}: {
-  copier: Copier;
-  entries: CatalogAgent[];
-}) {
-  const container = use(PopupContainer);
-  const searchRef = useRef<HTMLInputElement>(null);
-  return (
-    <Popover.Root modal={false}>
-      <Popover.Trigger
-        aria-label={CATALOG_NAME}
-        className="dt-voice-catalog-button"
-        title={CATALOG_NAME}
-        type="button"
-      >
-        <PlusIcon />
-      </Popover.Trigger>
-      <Popover.Portal container={container}>
-        <Popover.Positioner
-          align="end"
-          collisionPadding={CATALOG_EDGE_MARGIN}
-          sideOffset={CATALOG_GAP}
-        >
-          <Popover.Popup
-            aria-label={CATALOG_NAME}
-            className="dt-popover dt-voice-catalog-popup"
-            initialFocus={searchRef}
-          >
-            <CatalogList
-              copier={copier}
-              entries={entries}
-              searchRef={searchRef}
+const CatalogList = view<CatalogProps>(
+  "CatalogList",
+  { copier: null, entries: null },
+  (props) => {
+    const listId = useId();
+    const query = shallowRef("");
+    return () => {
+      const found = props.entries.filter((entry) =>
+        mentionsEvery(entry, query.value)
+      );
+      return (
+        <div class="dt-voice-catalog">
+          <input
+            aria-controls={listId}
+            aria-label={CATALOG_SEARCH_NAME}
+            autocomplete="off"
+            class="dt-voice-key-input dt-voice-catalog-search"
+            onInput={({ currentTarget }) => {
+              if (currentTarget instanceof HTMLInputElement) {
+                query.value = currentTarget.value;
+              }
+            }}
+            placeholder={CATALOG_SEARCH_NAME}
+            spellcheck={false}
+            type="search"
+            value={query.value}
+          />
+          <p class="dt-voice-hint">Once installed, they show up in Agent.</p>
+          {found.length > 0 ? (
+            <CatalogEntries
+              copier={props.copier}
+              entries={found}
+              listId={listId}
             />
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
+          ) : (
+            <p class="dt-voice-hint" role="status">
+              No agent matches “{query.value.trim()}”.
+            </p>
+          )}
+        </div>
+      );
+    };
+  }
+);
+
+export const CatalogButton = view<CatalogProps>(
+  "CatalogButton",
+  { copier: null, entries: null },
+  (props) => {
+    const isOpen = shallowRef(false);
+    const button = shallowRef<HTMLButtonElement | null>(null);
+    const popupId = useId();
+    return () => (
+      <>
+        <button
+          aria-label={CATALOG_NAME}
+          class="dt-voice-catalog-button"
+          onClick={() => {
+            isOpen.value = !isOpen.value;
+          }}
+          ref={button}
+          title={CATALOG_NAME}
+          type="button"
+          {...popoverTrigger(isOpen.value, popupId)}
+        >
+          <PlusIcon />
+        </button>
+        <Popover
+          anchor={() => button.value}
+          focusFirst={(popup) => popup.querySelector("input")}
+          isOpen={isOpen.value}
+          label={CATALOG_NAME}
+          onClose={() => {
+            isOpen.value = false;
+          }}
+          placing={CATALOG_PLACING}
+          popupClass="dt-popover dt-voice-catalog-popup"
+          popupId={popupId}
+          trigger={() => button.value}
+        >
+          <CatalogList copier={props.copier} entries={props.entries} />
+        </Popover>
+      </>
+    );
+  }
+);

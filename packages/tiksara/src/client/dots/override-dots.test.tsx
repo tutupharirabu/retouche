@@ -1,11 +1,3 @@
-import "../testing/instrument";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  waitFor,
-  within,
-} from "@testing-library/react";
 import {
   afterEach,
   beforeAll,
@@ -19,11 +11,20 @@ import {
 
 import Layer from "../layer";
 import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from "../testing/dom";
+import {
   holdExits,
   overlay,
   stubTopmost,
   stubViewport,
 } from "../testing/layer-page";
+import { view } from "../view/view";
 
 const config = { components: ["Label"] };
 const PAGE = { height: 800, width: 1000 };
@@ -44,27 +45,18 @@ function rangeBox(this: Range): DOMRect {
   return boxOf(this.startContainer);
 }
 
-function Label({
-  box,
-  children,
-  className,
-}: {
-  box?: string;
-  children: string;
-  className: string;
-}) {
-  return (
-    <span className={className} data-box={box}>
-      {children}
-    </span>
-  );
-}
+const Label = view<{ box?: string }>(
+  "Label",
+  { box: null },
+  (props, { slots }) =>
+    () => <span data-box={props.box}>{slots.default?.()}</span>
+);
 
 function Plans() {
   return (
     <>
       {PLANS.map((plan) => (
-        <Label className="font-bold" key={plan}>
+        <Label class="font-bold" key={plan}>
           {plan}
         </Label>
       ))}
@@ -77,11 +69,11 @@ function Card() {
   return (
     <>
       <div data-box="card" style={{ overflowX: "hidden", overflowY: "hidden" }}>
-        <Label box="title" className="font-bold">
+        <Label box="title" class="font-bold">
           A title longer than its card
         </Label>
       </div>
-      <Label box="plans" className="uppercase">
+      <Label box="plans" class="uppercase">
         Plans
       </Label>
       <Layer config={config} />
@@ -93,10 +85,10 @@ function Feed() {
   return (
     <>
       <div data-box="chat" style={{ overflowY: "auto" }}>
-        <Label className="font-bold">A streaming message</Label>
+        <Label class="font-bold">A streaming message</Label>
       </div>
       <div data-box="card" style={{ overflowY: "auto" }}>
-        <Label box="plans" className="uppercase">
+        <Label box="plans" class="uppercase">
           Plans
         </Label>
       </div>
@@ -172,7 +164,7 @@ afterEach(() => {
 
 describe("dots that share a call site", () => {
   it("number only the first dot, so the others stay plain", async () => {
-    render(<Plans />);
+    render(() => <Plans />);
 
     const dots = await dotsOf(/overrides font-bold/, PLANS.length);
 
@@ -185,7 +177,7 @@ describe("dots that share a call site", () => {
 
   it("hand the number to the first dot in reach when the first one is far off", async () => {
     stubViewport((element) => element.textContent !== "Free");
-    render(<Plans />);
+    render(() => <Plans />);
 
     const dots = await dotsOf(/overrides font-bold/, PLANS.length - 1);
 
@@ -207,7 +199,7 @@ describe("a dot whose text is scrolled far out of reach", () => {
       const isOverlay = element.getRootNode() instanceof ShadowRoot;
       return !isOverlay && element.textContent !== "Free";
     });
-    render(<Plans />);
+    render(() => <Plans />);
     await dotsOf(/overrides font-bold/, PLANS.length);
 
     isScrolledDown = true;
@@ -222,7 +214,7 @@ describe("a dot on text its container clips", () => {
   it("sits where the container cuts the text, not where the hidden text ends", async () => {
     boxes.set("card", new DOMRect(0, 0, 100, 40));
     boxes.set("title", new DOMRect(0, 10, 300, 20));
-    render(<Card />);
+    render(() => <Card />);
 
     const marked = await dotOf(/overrides font-bold/);
 
@@ -232,10 +224,10 @@ describe("a dot on text its container clips", () => {
   it("outlines only the part of the text left in view", async () => {
     boxes.set("card", new DOMRect(0, 0, 100, 40));
     boxes.set("title", new DOMRect(0, 10, 300, 20));
-    render(<Card />);
+    render(() => <Card />);
     const marked = await dotOf(/overrides font-bold/);
 
-    fireEvent.pointerOver(marked);
+    await fireEvent.pointerOver(marked);
 
     const outline = overlay().querySelector<HTMLElement>('[data-kind="hover"]');
     expect(Number.parseFloat(outline?.style.width ?? "")).toBe(100);
@@ -244,7 +236,7 @@ describe("a dot on text its container clips", () => {
   it("is left out while the text is scrolled out of its container", async () => {
     boxes.set("card", new DOMRect(0, 0, 100, 40));
     boxes.set("title", new DOMRect(0, 60, 300, 20));
-    render(<Card />);
+    render(() => <Card />);
 
     await dotOf(/overrides uppercase/);
 
@@ -263,7 +255,7 @@ describe("dots while a modal covers the page", () => {
     stubTopmost((_x, y) =>
       y < 100 ? document.querySelector('[data-box="title"]') : backdrop
     );
-    render(<Card />);
+    render(() => <Card />);
 
     await dotOf(/overrides font-bold/);
 
@@ -278,13 +270,13 @@ describe("dots while the page scrolls", () => {
     boxes.set("card", new DOMRect(0, 0, 100, 200));
     boxes.set("title", new DOMRect(0, 50, 300, 20));
     const paintFrame = holdFrames();
-    render(<Card />);
+    render(() => <Card />);
     const marked = await dotOf(/overrides font-bold/);
-    paintFrame();
+    await act(paintFrame);
     boxes.set("title", new DOMRect(0, 20, 300, 20));
 
-    fireEvent.scroll(document);
-    paintFrame();
+    await fireEvent.scroll(document);
+    await act(paintFrame);
 
     expect(dotY(marked)).toBe(17);
   });
@@ -292,27 +284,27 @@ describe("dots while the page scrolls", () => {
   it("keep a dot whose text scrolls out of its container and back, instead of fading it out and in again", async () => {
     boxes.set("card", new DOMRect(0, 0, 100, 40));
     boxes.set("title", new DOMRect(0, 10, 300, 20));
-    render(<Card />);
+    render(() => <Card />);
     const marked = await dotOf(/overrides font-bold/);
 
     boxes.set("title", new DOMRect(0, 60, 300, 20));
-    fireEvent.scroll(document);
+    await fireEvent.scroll(document);
     await waitFor(() => {
       expect(
         within(overlay()).queryByRole("button", { name: /overrides font-bold/ })
       ).toBeNull();
     });
     boxes.set("title", new DOMRect(0, 10, 300, 20));
-    fireEvent.scroll(document);
+    await fireEvent.scroll(document);
 
     await expect(dotOf(/overrides font-bold/)).resolves.toBe(marked);
   });
 
   it("stay on while the page itself scrolls, since they move with it", async () => {
-    render(<Card />);
+    render(() => <Card />);
     await dotOf(/overrides font-bold/);
 
-    fireEvent.scroll(document);
+    await fireEvent.scroll(document);
 
     expect(
       within(overlay()).queryByRole("button", { name: /overrides font-bold/ })
@@ -325,18 +317,18 @@ describe("a dot under the pointer", () => {
     boxes.set("card", new DOMRect(0, 0, 100, 200));
     boxes.set("title", new DOMRect(0, 50, 300, 20));
     const paintFrame = holdFrames();
-    render(<Card />);
+    render(() => <Card />);
     const marked = await dotOf(/overrides font-bold/);
-    paintFrame();
+    await act(paintFrame);
     const underPointer = dotY(marked);
 
-    fireEvent.pointerOver(marked);
+    await fireEvent.pointerOver(marked);
     boxes.set("title", new DOMRect(0, 20, 300, 20));
-    fireEvent.scroll(document);
-    paintFrame();
+    await fireEvent.scroll(document);
+    await act(paintFrame);
     expect(dotY(marked)).toBe(underPointer);
 
-    fireEvent.pointerOut(marked);
+    await fireEvent.pointerOut(marked);
     expect(dotY(marked)).toBe(17);
   });
 });
@@ -345,11 +337,13 @@ describe("dots while an area inside the page scrolls", () => {
   it("step aside while the area holding their text scrolls, and come back once it stops", async () => {
     boxes.set("card", new DOMRect(0, 0, 100, 200));
     boxes.set("title", new DOMRect(0, 50, 300, 20));
-    render(<Card />);
+    render(() => <Card />);
     const marked = await dotOf(/overrides font-bold/);
     await dotOf(/overrides uppercase/);
 
-    fireEvent.scroll(document.querySelector('[data-box="card"]') ?? document);
+    await fireEvent.scroll(
+      document.querySelector('[data-box="card"]') ?? document
+    );
 
     const page = within(overlay());
     expect(
@@ -364,24 +358,28 @@ describe("dots while an area inside the page scrolls", () => {
   it("come back where the area scrolled their text to", async () => {
     boxes.set("card", new DOMRect(0, 0, 100, 200));
     boxes.set("title", new DOMRect(0, 50, 300, 20));
-    render(<Card />);
+    render(() => <Card />);
     const marked = await dotOf(/overrides font-bold/);
 
     boxes.set("title", new DOMRect(0, 20, 300, 20));
-    fireEvent.scroll(document.querySelector('[data-box="card"]') ?? document);
+    await fireEvent.scroll(
+      document.querySelector('[data-box="card"]') ?? document
+    );
 
     await expect(dotOf(/overrides font-bold/)).resolves.toBe(marked);
     expect(dotY(marked)).toBe(17);
   });
 
   it("lift the inspected element's outline while its area scrolls, and put it back once it stops", async () => {
-    render(<Card />);
-    fireEvent.click(await dotOf(/overrides font-bold/));
+    render(() => <Card />);
+    await fireEvent.click(await dotOf(/overrides font-bold/));
     await waitFor(() => {
       expect(inspectedOutlineShown()).toBe("true");
     });
 
-    fireEvent.scroll(document.querySelector('[data-box="card"]') ?? document);
+    await fireEvent.scroll(
+      document.querySelector('[data-box="card"]') ?? document
+    );
 
     expect(inspectedOutlineShown()).toBe("false");
     await waitFor(() => {
@@ -395,14 +393,16 @@ describe("dots outside an area that scrolls", () => {
     boxes.set("card", new DOMRect(0, 0, 100, 200));
     boxes.set("plans", new DOMRect(0, 300, 200, 20));
     const paintFrame = holdFrames();
-    render(<Card />);
+    render(() => <Card />);
     const outside = await dotOf(/overrides uppercase/);
-    paintFrame();
+    await act(paintFrame);
 
-    fireEvent.scroll(document.querySelector('[data-box="card"]') ?? document);
+    await fireEvent.scroll(
+      document.querySelector('[data-box="card"]') ?? document
+    );
     boxes.set("plans", new DOMRect(0, 260, 200, 20));
-    fireEvent.scroll(document);
-    paintFrame();
+    await fireEvent.scroll(document);
+    await act(paintFrame);
 
     expect(dotY(outside)).toBe(257);
   });
@@ -412,16 +412,18 @@ describe("dots in an area that stops while another keeps scrolling", () => {
   it("come back only where their area left their text, never where it was", async () => {
     boxes.set("card", new DOMRect(0, 200, 300, 200));
     boxes.set("plans", new DOMRect(0, 300, 200, 20));
-    render(<Feed />);
+    render(() => <Feed />);
     await dotOf(/overrides font-bold/);
     await dotOf(/overrides uppercase/);
     const chat = document.querySelector('[data-box="chat"]') ?? document;
     const shownAt: number[] = [];
 
     boxes.set("plans", new DOMRect(0, 260, 200, 20));
-    fireEvent.scroll(document.querySelector('[data-box="card"]') ?? document);
+    await fireEvent.scroll(
+      document.querySelector('[data-box="card"]') ?? document
+    );
     const streaming = window.setInterval(() => {
-      fireEvent.scroll(chat);
+      chat.dispatchEvent(new Event("scroll"));
       const dot = within(overlay()).queryByRole("button", {
         name: /overrides uppercase/,
       });
@@ -445,7 +447,7 @@ describe("the chip a dot opens", () => {
     document.documentElement.style.scrollPaddingRight = "400px";
     boxes.set("card", new DOMRect(0, 0, PAGE.width, PAGE.height));
     boxes.set("title", new DOMRect(400, 10, 150, 20));
-    render(<Card />);
+    render(() => <Card />);
 
     const marked = await dotOf(/overrides font-bold/);
 

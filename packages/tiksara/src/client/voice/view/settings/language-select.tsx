@@ -1,4 +1,6 @@
-import { type ChoiceOption, SelectField } from "./choice";
+import { view } from "../../../view/view";
+import type { ChoiceOption } from "./choice";
+import { SelectField } from "./select/select-field";
 
 export const LANGUAGE_NAME = "Language";
 export const LISTENING_GROUP_NAME = "Listening";
@@ -40,20 +42,24 @@ function languageOptions(current: string): ChoiceOption<string>[] {
   }));
 }
 
-export function LanguageSelect({
-  language,
-  onPick,
-}: {
+interface LanguageSelectProps {
   language: string;
   onPick: (language: string) => void;
-}) {
-  return (
-    <SelectField
-      about={null}
-      name={LANGUAGE_NAME}
-      onPick={onPick}
-      options={languageOptions(language)}
-      value={language}
-    />
-  );
 }
+
+export const LanguageSelect = view<LanguageSelectProps>(
+  "LanguageSelect",
+  { language: null, onPick: null },
+  (props) => () => {
+    const { language, onPick } = props;
+    return (
+      <SelectField
+        about={null}
+        name={LANGUAGE_NAME}
+        onPick={onPick}
+        options={languageOptions(language)}
+        value={language}
+      />
+    );
+  }
+);

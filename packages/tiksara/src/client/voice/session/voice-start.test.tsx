@@ -1,8 +1,7 @@
-import "../../testing/instrument";
-import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ListedAgent } from "../../../protocol";
+import { render, screen } from "../../testing/dom";
 import { voiceReason } from "../view/problem/voice-problem";
 import {
   holdMicrophone,
@@ -55,7 +54,7 @@ describe("before recording", () => {
     await press(() => {
       voice().actions.start();
     });
-    render(<p>{voiceReason(voice())?.hint}</p>);
+    render(() => <p>{voiceReason(voice())?.hint()}</p>);
 
     expect(voice()).toMatchObject({ phase: "idle", problem: "route-refused" });
     expect(screen.getByText(reason)).toBeTruthy();

@@ -1,15 +1,14 @@
-import { useState } from "react";
-import { flushSync } from "react-dom";
+import { type ComputedRef, computed, nextTick, shallowRef } from "vue";
 import { z } from "zod";
 
-import type { OverrideInstance } from "./fiber/scan-overrides";
+import type { OverrideInstance } from "./overrides/scan-overrides";
 import type { Lens } from "./panel/property-lenses";
 import { type Picked, pickOf } from "./selection";
 import {
   type StoredPreference,
   useStoredPreference,
 } from "./shell/stored-preference";
-import { useStoredOpen } from "./surface/use-stored-open";
+import { type PanelOpening, useStoredOpen } from "./surface/use-stored-open";
 
 export type PanelMove = "push" | "pop" | "step" | "lens";
 
@@ -62,10 +61,11 @@ const STORED_VIEW: StoredPreference<PanelView> = {
   schema: z.enum(["review", "session"]),
 };
 
-// React restores scroll offsets once focus leaves a removed row, cancelling a smooth scroll begun before the commit.
 function revealAfter(instance: OverrideInstance, commit: () => void): void {
-  flushSync(commit);
-  instance.node?.scrollIntoView({ block: "nearest" });
+  commit();
+  void nextTick(() => {
+    instance.node?.scrollIntoView({ block: "nearest" });
+  });
 }
 
 type PlaceNavigation = Pick<
@@ -86,8 +86,8 @@ type PlaceNavigation = Pick<
 interface PlaceState {
   inspect: (next: Place, move: PanelMove | null) => void;
   move: (next: Place, move: PanelMove | null) => void;
-  navigation: PlaceNavigation;
-  place: Place;
+  navigation: ComputedRef<PlaceNavigation>;
+  place: ComputedRef<Place>;
 }
 
 function placeIdOf(place: Place, inspection: number): string | null {
@@ -102,91 +102,114 @@ function isVoiceNested(place: Place): boolean {
 }
 
 // The place, with whether it is the session kept across reloads.
-function useStoredPlace(
-  isVoiceOffered: boolean
-): [Place, (next: Place) => void] {
-  const [view, setView] = useStoredPreference(STORED_VIEW);
-  const [place, setPlace] = useState(
-    view === "session" ? VOICE_SESSION : OVERVIEW
+interface StoredPlace {
+  goTo: (next: Place) => void;
+  place: ComputedRef<Place>;
+}
+
+function useStoredPlace(isVoiceOffered: () => boolean): StoredPlace {
+  const view = useStoredPreference(STORED_VIEW);
+  const stored = shallowRef<Place>(
+    view.value === "session" ? VOICE_SESSION : OVERVIEW
   );
   // With voice turned off, nothing on screen leads out of a kept session.
-  const isStranded = place.voiceSpot !== null && !isVoiceOffered;
+  const isStranded = computed(
+    () => stored.value.voiceSpot !== null && !isVoiceOffered()
+  );
   const goTo = (next: Place) => {
-    setPlace(next);
-    setView(next.voiceSpot === null ? "review" : "session");
+    stored.value = next;
+    view.value = next.voiceSpot === null ? "review" : "session";
   };
-  return [isStranded ? OVERVIEW : place, goTo];
+  const place = computed(() => (isStranded.value ? OVERVIEW : stored.value));
+  return { goTo, place };
 }
 
-function usePlace(isVoiceOffered: boolean): PlaceState {
-  const [place, setPlace] = useStoredPlace(isVoiceOffered);
-  const [inspection, setInspection] = useState(0);
-  const [lastMove, setLastMove] = useState<PanelMove | null>(null);
-  const [propertyFilter, setPropertyFilter] = useState<Lens | null>(null);
+function revealStep(
+  instance: OverrideInstance,
+  instances: OverrideInstance[],
+  move: (next: Place, nextMove: PanelMove | null) => void
+): void {
+  revealAfter(instance, () => {
+    move(
+      { element: null, picked: pickOf(instance, instances), voiceSpot: null },
+      "step"
+    );
+  });
+}
+
+function usePlace(isVoiceOffered: () => boolean): PlaceState {
+  const { goTo, place } = useStoredPlace(isVoiceOffered);
+  const inspection = shallowRef(0);
+  const lastMove = shallowRef<PanelMove | null>(null);
+  const propertyFilter = shallowRef<Lens | null>(null);
   const move = (next: Place, nextMove: PanelMove | null) => {
-    setPlace(next);
-    setLastMove(nextMove);
+    goTo(next);
+    lastMove.value = nextMove;
   };
-  return {
-    inspect: (next, nextMove) => {
-      move(next, nextMove);
-      setInspection((count) => count + 1);
-    },
-    move,
-    navigation: {
-      back: () => {
-        move(isVoiceNested(place) ? VOICE_SESSION : OVERVIEW, "pop");
-      },
-      element: place.element,
-      filterProperty: (lens) => {
-        setPropertyFilter(lens);
-        setLastMove("lens");
-      },
-      follow: (picked) => {
-        move({ element: null, picked, voiceSpot: null }, lastMove);
-      },
-      isVoice: place.voiceSpot !== null,
-      lastMove,
-      picked: place.picked,
-      placeId: placeIdOf(place, inspection),
-      propertyFilter,
-      step: (instance, instances) => {
-        revealAfter(instance, () => {
-          move(
-            {
-              element: null,
-              picked: pickOf(instance, instances),
-              voiceSpot: null,
-            },
-            "step"
-          );
-        });
-      },
-      voiceSpot: place.voiceSpot,
-    },
-    place,
+  const inspect = (next: Place, nextMove: PanelMove | null) => {
+    move(next, nextMove);
+    inspection.value += 1;
   };
+  const back = () => {
+    move(isVoiceNested(place.value) ? VOICE_SESSION : OVERVIEW, "pop");
+  };
+  const follow = (picked: Picked) => {
+    move({ element: null, picked, voiceSpot: null }, lastMove.value);
+  };
+  const filterProperty = (lens: Lens | null) => {
+    propertyFilter.value = lens;
+    lastMove.value = "lens";
+  };
+  const step = (instance: OverrideInstance, instances: OverrideInstance[]) => {
+    revealStep(instance, instances, move);
+  };
+  const navigation = computed<PlaceNavigation>(() => {
+    const current = place.value;
+    return {
+      back,
+      element: current.element,
+      filterProperty,
+      follow,
+      isVoice: current.voiceSpot !== null,
+      lastMove: lastMove.value,
+      picked: current.picked,
+      placeId: placeIdOf(current, inspection.value),
+      propertyFilter: propertyFilter.value,
+      step,
+      voiceSpot: current.voiceSpot,
+    };
+  });
+  return { inspect, move, navigation, place };
 }
 
-export function useLayerNavigation(isVoiceOffered: boolean): LayerNavigation {
-  const { close, isOpen, isRestored, open } = useStoredOpen();
-  const { inspect, move, navigation, place } = usePlace(isVoiceOffered);
-  const show = (next: Place) => {
-    inspect(next, isOpen ? "push" : null);
-    open();
-  };
+type LayerActions = Pick<
+  LayerNavigation,
+  | "inspectElement"
+  | "open"
+  | "openVoice"
+  | "showOverrides"
+  | "showVoiceSpot"
+  | "select"
+>;
 
+function layerActions(
+  opening: ComputedRef<PanelOpening>,
+  place: ComputedRef<Place>,
+  placeOps: Pick<PlaceState, "inspect" | "move">
+): LayerActions {
+  const { inspect, move } = placeOps;
+  const show = (next: Place) => {
+    const current = opening.value;
+    inspect(next, current.isOpen ? "push" : null);
+    current.open();
+  };
   return {
-    ...navigation,
-    close,
     inspectElement: (element) => {
       show({ element, picked: null, voiceSpot: null });
     },
-    isOpen,
-    isRestored,
     open: ({ resume }) => {
-      open();
-      move(resume ? place : OVERVIEW, null);
+      opening.value.open();
+      move(resume ? place.value : OVERVIEW, null);
     },
     openVoice: () => {
       show(VOICE_SESSION);
@@ -210,4 +233,19 @@ export function useLayerNavigation(isVoiceOffered: boolean): LayerNavigation {
       });
     },
   };
+}
+
+export function useLayerNavigation(
+  isVoiceOffered: () => boolean
+): ComputedRef<LayerNavigation> {
+  const opening = useStoredOpen();
+  const { inspect, move, navigation, place } = usePlace(isVoiceOffered);
+  const actions = layerActions(opening, place, { inspect, move });
+  return computed<LayerNavigation>(() => ({
+    ...navigation.value,
+    ...actions,
+    close: opening.value.close,
+    isOpen: opening.value.isOpen,
+    isRestored: opening.value.isRestored,
+  }));
 }

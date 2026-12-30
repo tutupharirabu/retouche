@@ -1,5 +1,6 @@
 import { writeVueSite } from "../../source/vue-site";
-import { INSTALLED_PACKAGE } from "../../stamp/stamped-files";
+
+const INSTALLED_PACKAGE = /(?:^|[\\/])node_modules[\\/]/u;
 
 // Values of the compiler's NodeTypes, ElementTypes and ConstantTypes.
 const ELEMENT = 1;

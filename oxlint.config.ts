@@ -1,23 +1,8 @@
 import { defineConfig } from "oxlint";
 import antiSlop from "ultracite/oxlint/anti-slop";
 import core from "ultracite/oxlint/core";
-import react from "ultracite/oxlint/react";
 import vitest from "ultracite/oxlint/vitest";
-
-const HOVER_THROUGH_TARGET =
-  "React skips it when the pointer comes from another React tree: use shell/hover-target.ts.";
-
-const REACT_19_IMPORTS = {
-  importNames: ["forwardRef", "memo", "useCallback", "useMemo"],
-  message: "React 19: pass ref as a prop and compute inline; no memoization.",
-  name: "react",
-};
-const REACT_19_2_IMPORTS = {
-  importNames: ["Activity", "useEffectEvent"],
-  message:
-    "React 19.0 and 19.1 lack it, and the overlay runs on the app's React: use client/use-latest-event.ts for an effect event.",
-  name: "react",
-};
+import vue from "ultracite/oxlint/vue";
 
 const BROWSER_ONLY =
   "The overlay runs in the browser: share it through a pure module.";
@@ -29,16 +14,15 @@ const SHARED =
 const SRC = "packages/tiksara/src";
 const PURE_FILES = [
   `${SRC}/{host,rules,source,voice}/**`,
-  `${SRC}/{clock,element-markdown,hand-arrow,protocol,theme}.ts`,
+  `${SRC}/{clock,element-markdown,protocol,theme}.ts`,
 ];
 const TEST_FILES = ["**/*.test.ts", "**/*.test.tsx"];
 const FIXTURE_FILES = [...TEST_FILES, "**/testing/**", "**/__tests__/**"];
 
 function restrictedImports(
-  patterns: { group: string[]; message: string }[],
-  paths = [REACT_19_IMPORTS, REACT_19_2_IMPORTS]
+  patterns: { group: string[]; message: string }[]
 ): ["error", object] {
-  return ["error", { paths, patterns }];
+  return ["error", { patterns }];
 }
 
 const NODE_IMPORTS = ["node:*"];
@@ -55,14 +39,10 @@ const RUNTIME_GLOBALS = [
 ];
 
 export default defineConfig({
-  extends: [core, react, antiSlop],
+  extends: [core, vue, antiSlop],
   ignorePatterns: ["examples/**"],
   options: { typeAware: true },
   overrides: [
-    {
-      files: ["packages/tiksara/**"],
-      rules: { "no-restricted-imports": restrictedImports([]) },
-    },
     {
       files: [`${SRC}/client/**`],
       rules: {
@@ -98,7 +78,7 @@ export default defineConfig({
       files: FIXTURE_FILES,
       rules: {
         "no-restricted-globals": "off",
-        "no-restricted-imports": restrictedImports([], [REACT_19_IMPORTS]),
+        "no-restricted-imports": "off",
       },
     },
     {
@@ -111,7 +91,6 @@ export default defineConfig({
       plugins: ["vitest"],
       rules: {
         "no-restricted-imports": "off",
-        "react/no-clone-element": "off",
         "require-await": "off",
         "typescript/no-non-null-assertion": "off",
         "vitest/max-expects": "off",
@@ -122,14 +101,9 @@ export default defineConfig({
       // Where printing is the job: scripts, what the terminal and the page's console are told, and the app's own logs held quiet.
       files: [
         "scripts/**",
-        `${SRC}/live/tiksara-live.tsx`,
-        `${SRC}/tiksara.tsx`,
+        `${SRC}/client/testing/jsdom-setup.ts`,
+        `${SRC}/vue/tiksara.tsx`,
         `${SRC}/server/handler.ts`,
-        `${SRC}/server/live/route/live-code.ts`,
-        `${SRC}/server/live/route/live-route.ts`,
-        `${SRC}/server/live/route/live-transcriber.ts`,
-        `${SRC}/client/code/element-source.ts`,
-        `${SRC}/client/code/written/unrecorded-element.test.ts`,
       ],
       rules: { "no-console": "off" },
     },
@@ -163,7 +137,6 @@ export default defineConfig({
     "no-implicit-coercion": "error",
     "no-nested-ternary": "error",
     "no-plusplus": "off",
-    "no-restricted-imports": ["error", { paths: [REACT_19_IMPORTS] }],
     "no-use-before-define": ["error", { functions: false }],
     "no-useless-assignment": "error",
     "no-warning-comments": [
@@ -177,19 +150,6 @@ export default defineConfig({
     "prefer-destructuring": "off",
     "promise/catch-or-return": "error",
     "promise/no-return-in-finally": "error",
-    "react/forbid-dom-props": [
-      "error",
-      {
-        forbid: ["onMouseEnter", "onPointerEnter"].map((propName) => ({
-          message: HOVER_THROUGH_TARGET,
-          propName,
-        })),
-      },
-    ],
-    "react/function-component-definition": "off",
-    "react/jsx-handler-names": "off",
-    "react/no-unknown-property": "error",
-    "react/require-render-return": "error",
     "require-unicode-regexp": "off",
     "sort-keys": "off",
     "typescript/ban-ts-comment": [

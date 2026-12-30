@@ -1,3 +1,5 @@
+import { attached } from "../../../view/attached";
+import { view } from "../../../view/view";
 import { useHeldSpace } from "../../page/use-held-space";
 import {
   PHASE_TRAITS,
@@ -25,48 +27,56 @@ const RECORDING_LOOKS: Record<RecorderPhase, RecordingLook | null> = {
   },
 };
 
-const followsLevel = (feed: VoiceFeed) => (view: HTMLElement | null) => {
-  if (!view) {
+const followsLevel = (feed: VoiceFeed) => (node: HTMLElement | null) => {
+  if (!node) {
     return;
   }
   const show = () => {
-    view.style.setProperty("--level", feed.read().level.toFixed(2));
+    node.style.setProperty("--level", feed.read().level.toFixed(2));
   };
   show();
   return feed.subscribe(show);
 };
 
-export function VoiceRecording({ voice }: { voice: Recorder }) {
-  const { feed, naming, phase } = voice;
-  const { isHearing } = PHASE_TRAITS[phase];
-  const isHeld = useHeldSpace(isHearing);
-  const look = RECORDING_LOOKS[phase];
-  if (look === null) {
-    return null;
+export const VoiceRecording = view<{ voice: Recorder }>(
+  "VoiceRecording",
+  { voice: null },
+  (props) => {
+    const isHeld = useHeldSpace(
+      () => PHASE_TRAITS[props.voice.phase].isHearing
+    );
+    return () => {
+      const { feed, naming, phase } = props.voice;
+      const { isHearing } = PHASE_TRAITS[phase];
+      const look = RECORDING_LOOKS[phase];
+      if (look === null) {
+        return null;
+      }
+      return (
+        <section
+          aria-busy={look.isBusy}
+          aria-label="Recording"
+          class="dt-voice-live"
+          data-phase={phase}
+          {...attached(followsLevel(feed))}
+        >
+          {look.caption === null ? (
+            <LiveCaption feed={feed} />
+          ) : (
+            <p class="dt-voice-caption" data-quiet="true">
+              {look.caption}
+            </p>
+          )}
+          <p class="dt-voice-live-meta">
+            {look.isPointing && <PointedChip feed={feed} naming={naming} />}
+            {isHearing && (
+              <span class="dt-voice-hold" data-held={isHeld.value}>
+                <SpaceHint isHeld={isHeld.value} />
+              </span>
+            )}
+          </p>
+        </section>
+      );
+    };
   }
-  return (
-    <section
-      aria-busy={look.isBusy}
-      aria-label="Recording"
-      className="dt-voice-live"
-      data-phase={phase}
-      ref={followsLevel(feed)}
-    >
-      {look.caption === null ? (
-        <LiveCaption feed={feed} />
-      ) : (
-        <p className="dt-voice-caption" data-quiet="true">
-          {look.caption}
-        </p>
-      )}
-      <p className="dt-voice-live-meta">
-        {look.isPointing && <PointedChip feed={feed} naming={naming} />}
-        {isHearing && (
-          <span className="dt-voice-hold" data-held={isHeld}>
-            <SpaceHint isHeld={isHeld} />
-          </span>
-        )}
-      </p>
-    </section>
-  );
-}
+);

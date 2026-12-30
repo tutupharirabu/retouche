@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { computed, type ComputedRef, shallowRef } from "vue";
 
-import { useLatestEvent } from "../use-latest-event";
+import { afterRender } from "../view/after-render";
 import { type AimKey, stepAim } from "./aim/element-walk";
 
 const REST_MS = 100;
@@ -28,36 +28,46 @@ function pointedAt(current: AimState, element: Element | null): AimState {
 }
 
 /** `onRest` is called with each element the aim stays on for a moment. */
-export function useAim(onRest: (element: Element) => void): Aim {
-  const [aim, setAim] = useState(UNAIMED);
-  const cameFromRef = useRef<WeakMap<Element, Element>>(null);
-  const aimed = aim.isShown ? aim.element : null;
-  const rest = useLatestEvent(onRest);
-  useEffect(() => {
-    if (!aimed) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      rest(aimed);
-    }, REST_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [aimed, rest]);
-
-  return {
-    aimAt: (element) => {
-      setAim((current) => pointedAt(current, element));
-    },
-    aimed,
-    step: (key, backwards) => {
-      const cameFrom = cameFromRef.current ?? new WeakMap<Element, Element>();
-      cameFromRef.current = cameFrom;
-      const next = stepAim({ backwards, cameFrom, from: aim.element, key });
-      if (next) {
-        next.scrollIntoView({ block: "nearest", inline: "nearest" });
-        setAim({ element: next, isShown: true });
+export function useAim(onRest: (element: Element) => void): ComputedRef<Aim> {
+  const aim = shallowRef<AimState>(UNAIMED);
+  let cameFromRef: WeakMap<Element, Element> | null = null;
+  const aimed = computed(() => (aim.value.isShown ? aim.value.element : null));
+  afterRender(
+    () => [aimed.value],
+    ([rested]) => {
+      if (!rested) {
+        return;
       }
-    },
+      const timer = window.setTimeout(() => {
+        onRest(rested);
+      }, REST_MS);
+      return () => {
+        window.clearTimeout(timer);
+      };
+    }
+  );
+
+  const aimAt = (element: Element | null) => {
+    aim.value = pointedAt(aim.value, element);
   };
+  const step = (key: AimKey, backwards: boolean) => {
+    const cameFrom = cameFromRef ?? new WeakMap<Element, Element>();
+    cameFromRef = cameFrom;
+    const next = stepAim({
+      backwards,
+      cameFrom,
+      from: aim.value.element,
+      key,
+    });
+    if (next) {
+      next.scrollIntoView({ block: "nearest", inline: "nearest" });
+      aim.value = { element: next, isShown: true };
+    }
+  };
+
+  return computed(() => ({
+    aimAt,
+    aimed: aimed.value,
+    step,
+  }));
 }

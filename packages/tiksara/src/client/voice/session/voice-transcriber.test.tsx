@@ -1,8 +1,7 @@
-import "../../testing/instrument";
-import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { elementLabel } from "../../../protocol";
+import { render, screen } from "../../testing/dom";
 import { breakRecorders } from "./testing/fake-media-recorder";
 import {
   isMicrophoneOpen,
@@ -114,7 +113,9 @@ describe("through a key that streams the words as they are said", () => {
   });
 
   it("keeps streaming on a page whose labels run too long to prime it", async () => {
-    render(<a href="#long">{`https://example.com/${"a".repeat(120)}`}</a>);
+    render(() => (
+      <a href="#long">{`https://example.com/${"a".repeat(120)}`}</a>
+    ));
     await startListening("transcriber", STREAMED);
     await speak("the logo is blurry");
 

@@ -1,15 +1,9 @@
-import { useEffect, useState } from "react";
+import { computed, type ComputedRef, shallowRef } from "vue";
 
 import type { VueSite } from "../../source/vue-site";
-import {
-  appOwnerOf,
-  type CodeSite,
-  componentSite,
-  creationSite,
-  MISSING_SITE,
-} from "../code/element-source";
-import { fiberOfNode, ownerName, type ReactOwner } from "../fiber/react-fiber";
-import type { OverrideInstance } from "../fiber/scan-overrides";
+import { type CodeSite, MISSING_SITE } from "../code/element-source";
+import type { OverrideInstance } from "../overrides/scan-overrides";
+import { afterRender } from "../view/after-render";
 import {
   sourceOfElement,
   sourceOfInstance,
@@ -31,29 +25,16 @@ const LOADING: InstanceSites = {
   componentName: null,
 };
 
-async function creationOf(
-  source: OverrideInstance | Element,
-  components: readonly string[]
-): Promise<ReactOwner | null> {
-  if (source instanceof Element) {
-    return await appOwnerOf(source, components).catch(
-      () => fiberOfNode(source)?._debugOwner ?? null
-    );
-  }
-  const { origin } = source;
-  if (origin.kind === "vue") {
-    return null;
-  }
-  return origin.kind === "client" ? origin.fiber : origin.info;
-}
+const NO_SITES: InstanceSites = {
+  callSite: MISSING_SITE,
+  component: MISSING_SITE,
+  componentName: null,
+};
 
 function vueSourceOf(source: OverrideInstance | Element): VueSource | null {
-  if (source instanceof Element) {
-    return sourceOfElement(source);
-  }
-  return source.origin.kind === "vue"
-    ? sourceOfInstance(source.origin.instance)
-    : null;
+  return source instanceof Element
+    ? sourceOfElement(source)
+    : sourceOfInstance(source.instance);
 }
 
 function vueCodeSite(site: VueSite | null): CodeSite {
@@ -63,34 +44,22 @@ function vueCodeSite(site: VueSite | null): CodeSite {
   const { column, fileName, line } = site;
   return {
     kind: "found",
-    request: { column: column - 1, fileName, line, mappedCode: null },
+    request: { column: column - 1, fileName, line },
   };
 }
 
 export async function locateSites(
   source: OverrideInstance | Element,
-  components: readonly string[]
+  _components: readonly string[]
 ): Promise<InstanceSites> {
-  const vue = vueSourceOf(source);
-  if (vue) {
-    return {
-      callSite: vueCodeSite(vue.callSite),
-      component: vueCodeSite(vue.component),
-      componentName: vueName(vue.owner),
-    };
+  const vue = await Promise.resolve(vueSourceOf(source));
+  if (!vue) {
+    return NO_SITES;
   }
-  const creation = await creationOf(source, components);
-  const node = source instanceof Element ? source : source.node;
-  const [callSite, component] = await Promise.all([
-    creation ? creationSite(creation).catch(() => MISSING_SITE) : MISSING_SITE,
-    node
-      ? componentSite({ component: creation, node }).catch(() => MISSING_SITE)
-      : MISSING_SITE,
-  ]);
   return {
-    callSite,
-    component,
-    componentName: ownerName(creation),
+    callSite: vueCodeSite(vue.callSite),
+    component: vueCodeSite(vue.component),
+    componentName: vueName(vue.owner),
   };
 }
 
@@ -99,24 +68,35 @@ interface LocatedSites {
   subject: Element | number;
 }
 
+function subjectOf(source: OverrideInstance | Element): Element | number {
+  return source instanceof Element ? source : source.id;
+}
+
 export function useInstanceSites(
-  source: OverrideInstance | Element,
-  components: readonly string[]
-): InstanceSites {
-  const subject = source instanceof Element ? source : source.id;
-  const [located, setLocated] = useState<LocatedSites | null>(null);
-  useEffect(() => {
-    let isCurrent = true;
-    const show = async () => {
-      const sites = await locateSites(source, components);
-      if (isCurrent) {
-        setLocated({ sites, subject });
-      }
-    };
-    void show();
-    return () => {
-      isCurrent = false;
-    };
-  }, [components, source, subject]);
-  return located?.subject === subject ? located.sites : LOADING;
+  source: () => OverrideInstance | Element,
+  components: () => readonly string[]
+): ComputedRef<InstanceSites> {
+  const located = shallowRef<LocatedSites | null>(null);
+  afterRender(
+    () => [source(), components()] as const,
+    ([current, names]) => {
+      let isCurrent = true;
+      const subject = subjectOf(current);
+      const show = async () => {
+        const sites = await locateSites(current, names);
+        if (isCurrent) {
+          located.value = { sites, subject };
+        }
+      };
+      void show();
+      return () => {
+        isCurrent = false;
+      };
+    }
+  );
+  return computed(() => {
+    const subject = subjectOf(source());
+    const found = located.value;
+    return found?.subject === subject ? found.sites : LOADING;
+  });
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { VNodeChild } from "vue";
 
 import type { CodeMarks } from "../code/source-reading";
 import { SiteCode } from "../inspector/code-section";
@@ -12,6 +12,7 @@ import type { SourceRequest } from "../route/dev-route";
 import type { DevRouteState } from "../route/use-dev-route";
 import { CallSiteIcon, ComponentIcon, ConfigIcon } from "../shell/icons";
 import { PromptButton } from "../shell/prompt-button";
+import { view } from "../view/view";
 import {
   type CornerFacts,
   cornerAllowEntryOf,
@@ -37,139 +38,150 @@ function radiusMarks(element: Element): CodeMarks {
 }
 
 interface CodeStepProps {
-  children?: ReactNode;
   element: Element;
-  icon: ReactNode;
+  icon: () => VNodeChild;
   label: string;
   route: DevRouteState;
   site: SiteState;
 }
 
-function CodeStep({
-  children,
-  element,
-  icon,
-  label,
-  route,
-  site,
-}: CodeStepProps) {
-  return (
-    <li className="dt-trace-step" data-change="added">
-      <h3 className="dt-section-title">
-        {icon}
-        {label}
-      </h3>
-      <SiteCode marks={radiusMarks(element)} route={route} site={site} />
-      {children}
-    </li>
-  );
-}
+const CodeStep = view<CodeStepProps>(
+  "CodeStep",
+  { element: null, icon: null, label: null, route: null, site: null },
+  (props, { slots }) =>
+    () => (
+      <li class="dt-trace-step" data-change="added">
+        <h3 class="dt-section-title">
+          {props.icon()}
+          {props.label}
+        </h3>
+        <SiteCode
+          marks={radiusMarks(props.element)}
+          route={props.route}
+          site={props.site}
+        />
+        {slots.default?.()}
+      </li>
+    )
+);
 
-function FixButton({ facts }: { facts: CornerFacts }) {
-  return (
+const FixButton = view<{ facts: CornerFacts }>(
+  "FixButton",
+  { facts: null },
+  (props) => () => (
     <PromptButton
-      text={cornerFixPrompt(facts)}
+      text={cornerFixPrompt(props.facts)}
       title="Copy a prompt for your agent: make this corner follow from the container it sits in"
     >
       Fit the container’s corner
     </PromptButton>
-  );
-}
+  )
+);
 
-function AllowStep({
-  component,
-  facts,
-  route,
-}: {
+interface AllowStepProps {
   component: string;
   facts: CornerFacts;
   route: DevRouteState;
-}) {
-  return (
-    <li className="dt-trace-step" data-change="added">
-      <h3 className="dt-section-title">
+}
+
+const AllowStep = view<AllowStepProps>(
+  "AllowStep",
+  { component: null, facts: null, route: null },
+  (props) => () => (
+    <li class="dt-trace-step" data-change="added">
+      <h3 class="dt-section-title">
         <ConfigIcon />
         Config
       </h3>
-      <ConfigEntry entry={cornerAllowEntryOf(component)} route={route} />
+      <ConfigEntry
+        entry={cornerAllowEntryOf(props.component)}
+        route={props.route}
+      />
       <PromptButton
-        text={cornerAllowPrompt(facts, component)}
-        title={`Copy a prompt for your agent: let every <${component}> keep corners that don't fit their container`}
+        text={cornerAllowPrompt(props.facts, props.component)}
+        title={`Copy a prompt for your agent: let every <${props.component}> keep corners that don't fit their container`}
       >
-        Allow on every {component}
+        Allow on every {props.component}
       </PromptButton>
     </li>
-  );
-}
+  )
+);
 
-function CornerFitBody({
-  components,
-  finding,
-  route,
-  sites,
-}: {
+interface CornerFitBodyProps {
   components: readonly string[];
   finding: CornerFinding;
   route: DevRouteState;
   sites: InstanceSites;
-}) {
-  const container = useInstanceSites(finding.outer, components);
-  const facts: CornerFacts = {
-    containerSite: requestOf(container.component),
-    finding,
-    site: requestOf(sites.component),
-  };
-  return (
-    <section aria-label="Corner fit" className="dt-section">
-      <h3 className="dt-section-title">Corner</h3>
-      <FitDrawing finding={finding} />
-      <ol className="dt-trace">
-        <CodeStep
-          element={finding.element}
-          icon={<CallSiteIcon />}
-          label="Call site"
-          route={route}
-          site={sites.callSite}
-        />
-        <CodeStep
-          element={finding.outer}
-          icon={<ComponentIcon />}
-          label="Container"
-          route={route}
-          site={container.component}
-        >
-          <FixButton facts={facts} />
-        </CodeStep>
-        {finding.component !== null && (
-          <AllowStep
-            component={finding.component}
-            facts={facts}
-            route={route}
-          />
-        )}
-      </ol>
-    </section>
-  );
 }
 
-export function CornerFit({
-  components,
-  element,
-  route,
-  sites,
-}: {
+const CornerFitBody = view<CornerFitBodyProps>(
+  "CornerFitBody",
+  { components: null, finding: null, route: null, sites: null },
+  (props) => {
+    const container = useInstanceSites(
+      () => props.finding.outer,
+      () => props.components
+    );
+    return () => {
+      const facts: CornerFacts = {
+        containerSite: requestOf(container.value.component),
+        finding: props.finding,
+        site: requestOf(props.sites.component),
+      };
+      return (
+        <section aria-label="Corner fit" class="dt-section">
+          <h3 class="dt-section-title">Corner</h3>
+          <FitDrawing finding={props.finding} />
+          <ol class="dt-trace">
+            <CodeStep
+              element={props.finding.element}
+              icon={() => <CallSiteIcon />}
+              label="Call site"
+              route={props.route}
+              site={props.sites.callSite}
+            />
+            <CodeStep
+              element={props.finding.outer}
+              icon={() => <ComponentIcon />}
+              label="Container"
+              route={props.route}
+              site={container.value.component}
+            >
+              <FixButton facts={facts} />
+            </CodeStep>
+            {props.finding.component !== null && (
+              <AllowStep
+                component={props.finding.component}
+                facts={facts}
+                route={props.route}
+              />
+            )}
+          </ol>
+        </section>
+      );
+    };
+  }
+);
+
+interface CornerFitProps {
   components: readonly string[];
   element: Element;
   route: DevRouteState;
   sites: InstanceSites;
-}) {
-  const finding = cornerFindingOf(element);
-  return finding ? (
-    <CornerFitBody
-      components={components}
-      finding={finding}
-      route={route}
-      sites={sites}
-    />
-  ) : null;
 }
+
+export const CornerFit = view<CornerFitProps>(
+  "CornerFit",
+  { components: null, element: null, route: null, sites: null },
+  (props) => () => {
+    const finding = cornerFindingOf(props.element);
+    return finding ? (
+      <CornerFitBody
+        components={props.components}
+        finding={finding}
+        route={props.route}
+        sites={props.sites}
+      />
+    ) : null;
+  }
+);

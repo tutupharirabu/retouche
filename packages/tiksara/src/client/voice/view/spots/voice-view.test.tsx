@@ -1,15 +1,8 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { ListedAgent } from "../../../../protocol";
+import { act, fireEvent, render, screen, within } from "../../../testing/dom";
 import { openOptions, pickOption } from "../../../testing/select-field";
 import {
   fakeVoice,
@@ -58,8 +51,6 @@ const MASTRA: ListedAgent = {
   state: "unchecked",
 };
 
-afterEach(cleanup);
-
 const spoken = voiceSession({
   passages: [
     voicePassage("p1", { startMs: 1000, text: "The header feels heavy" }),
@@ -78,19 +69,19 @@ const written = voiceSession({
 });
 
 function hintOf(problem: VoiceProblem): string {
-  return z.string().parse(PROBLEM_HINTS[problem]);
+  return z.string().parse(PROBLEM_HINTS[problem]());
 }
 
 function showPlace(voice: Voice) {
-  return render(
+  return render(() => (
     <>
       <VoiceView editor={null} voice={voice} />
       <DevComposer voice={voice} />
     </>
-  );
+  ));
 }
 
-function blockedStartFor(problem: VoiceProblem): string {
+async function blockedStartFor(problem: VoiceProblem): Promise<string> {
   const { actions, voice } = fakeVoice({
     agents: null,
     isBlocked: true,
@@ -98,7 +89,7 @@ function blockedStartFor(problem: VoiceProblem): string {
   });
   const { container, unmount } = showPlace(voice);
   const shown = container.textContent;
-  fireEvent.click(
+  await fireEvent.click(
     screen.getByRole("button", { description: /\S/, name: START_NAME })
   );
   expect(actions.start).not.toHaveBeenCalled();
@@ -107,20 +98,20 @@ function blockedStartFor(problem: VoiceProblem): string {
 }
 
 describe("before recording", () => {
-  it("records from the big button", () => {
+  it("records from the big button", async () => {
     const { actions, voice } = fakeVoice();
     showPlace(voice);
 
-    fireEvent.click(screen.getByRole("button", { name: START_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: START_NAME }));
 
     expect(actions.start).toHaveBeenCalledOnce();
   });
 
-  it("offers only the agents installed on this machine", () => {
+  it("offers only the agents installed on this machine", async () => {
     const { voice } = fakeVoice({ agents: [] });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
-    fireEvent.click(
+    await fireEvent.click(
       screen.getByRole("button", { name: new RegExp(`^${AGENT_NAME}`, "u") })
     );
     expect(
@@ -131,7 +122,7 @@ describe("before recording", () => {
 
   it("holds both pickers in place until the route answers", () => {
     const { voice } = fakeVoice({ agents: null, isChecking: true });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
     const listening = screen.getByRole("button", { name: LISTENING_NAME });
     const writer = screen.getByRole("button", { name: AGENT_NAME });
@@ -148,25 +139,25 @@ describe("before recording", () => {
 describe("what keeps a session from starting", () => {
   it("blames only the missing dev route when nothing answers", () => {
     const { voice } = fakeVoice({ agents: null, problem: "route-missing" });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     expect(screen.queryByText(new RegExp(CLAUDE.name))).toBeNull();
   });
 
-  it("asks for a restart rather than for the route when the dev server runs another version of Tiksara", () => {
-    expect(blockedStartFor("route-outdated")).not.toBe(
-      blockedStartFor("route-missing")
-    );
+  it("asks for a restart rather than for the route when the dev server runs another version of Tiksara", async () => {
+    const outdated = await blockedStartFor("route-outdated");
+
+    await expect(blockedStartFor("route-missing")).resolves.not.toBe(outdated);
   });
 
-  it("says at the Start button why a browser without speech recognition cannot start", () => {
+  it("says at the Start button why a browser without speech recognition cannot start", async () => {
     const { actions, voice } = fakeVoice({
       isBlocked: true,
       problem: "unsupported",
     });
     showPlace(voice);
 
-    fireEvent.click(
+    await fireEvent.click(
       screen.getByRole("button", { description: /\S/, name: START_NAME })
     );
 
@@ -175,11 +166,11 @@ describe("what keeps a session from starting", () => {
 });
 
 describe("when something goes wrong", () => {
-  it("starts again from the Start button, which says why the last start failed", () => {
+  it("starts again from the Start button, which says why the last start failed", async () => {
     const { actions, voice } = fakeVoice({ problem: "mic-denied" });
     showPlace(voice);
 
-    fireEvent.click(
+    await fireEvent.click(
       screen.getByRole("button", { description: /\S/, name: START_NAME })
     );
 
@@ -189,11 +180,11 @@ describe("when something goes wrong", () => {
 
   it.each(["speech-network", "interrupted"] as const)(
     "records more from the recorder, which says why it stopped (%s)",
-    (problem) => {
+    async (problem) => {
       const { actions, voice } = fakeVoice({ problem, session: spoken });
       showPlace(voice);
 
-      fireEvent.click(
+      await fireEvent.click(
         screen.getByRole("button", {
           description: hintOf(problem),
           name: RECORD_MORE_NAME,
@@ -212,15 +203,15 @@ describe("the recorder saying why", () => {
     (phase) => {
       const problem = "speech-silent";
       const { voice } = fakeVoice({ phase, problem, session: spoken });
-      const session = render(<VoiceView editor={null} voice={voice} />);
-      const recorder = render(<DevComposer voice={voice} />);
+      const session = render(() => <VoiceView editor={null} voice={voice} />);
+      const recorder = render(() => <DevComposer voice={voice} />);
 
       expect(session.container.textContent).not.toContain(hintOf(problem));
       expect(recorder.container.textContent).toContain(hintOf(problem));
     }
   );
 
-  it("saves again from the recorder when the dev server could not be reached", () => {
+  it("saves again from the recorder when the dev server could not be reached", async () => {
     const { actions, voice } = fakeVoice({
       phase: "recording",
       problem: "save-failed",
@@ -228,7 +219,7 @@ describe("the recorder saying why", () => {
     });
     showPlace(voice);
 
-    fireEvent.click(
+    await fireEvent.click(
       within(screen.getByRole("group", { name: "Recorder" })).getByRole(
         "button",
         { name: RETRY_NAME }
@@ -240,15 +231,15 @@ describe("the recorder saying why", () => {
 });
 
 describe("when the agent's run fails", () => {
-  it("lets a failed agent run again or hand over to the other agent", () => {
+  it("lets a failed agent run again or hand over to the other agent", async () => {
     const { actions, voice } = fakeVoice({
       analysis: { agent: CLAUDE, error: "Timed out", kind: "failed" },
       session: spoken,
     });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
-    fireEvent.click(screen.getByRole("button", { name: RETRY_NAME }));
-    fireEvent.click(
+    await fireEvent.click(screen.getByRole("button", { name: RETRY_NAME }));
+    await fireEvent.click(
       screen.getByRole("button", { name: new RegExp(CODEX.name) })
     );
 
@@ -268,7 +259,9 @@ describe("when the agent fails", () => {
       },
       session: spoken,
     });
-    const { container } = render(<VoiceView editor={null} voice={voice} />);
+    const { container } = render(() => (
+      <VoiceView editor={null} voice={voice} />
+    ));
 
     expect(container.textContent.split(CLAUDE.name)).toHaveLength(2);
   });
@@ -278,31 +271,33 @@ describe("when the agent wrote no card", () => {
   const NOTHING = /No change found/;
 
   it("says that nothing was found", () => {
-    render(
+    render(() => (
       <VoiceView editor={null} voice={fakeVoice({ session: written }).voice} />
-    );
+    ));
 
     expect(screen.getByText(NOTHING)).toBeTruthy();
   });
 
   it("does not say it of cards the developer dismissed", () => {
     const session = { ...written, dismissed: [voiceFeedback("f1")] };
-    render(<VoiceView editor={null} voice={fakeVoice({ session }).voice} />);
+    render(() => (
+      <VoiceView editor={null} voice={fakeVoice({ session }).voice} />
+    ));
 
     expect(screen.queryByText(NOTHING)).toBeNull();
   });
 });
 
 describe("with every agent installed", () => {
-  it("hands a failed run over to any of the others", () => {
+  it("hands a failed run over to any of the others", async () => {
     const { actions, voice } = fakeVoice({
       agents: [CLAUDE, CODEX, MASTRA],
       analysis: { agent: CLAUDE, error: "Timed out", kind: "failed" },
       session: spoken,
     });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
-    fireEvent.click(
+    await fireEvent.click(
       screen.getByRole("button", { name: new RegExp(MASTRA.name) })
     );
 
@@ -318,7 +313,7 @@ describe("with every agent installed", () => {
       analysis: { agent: CLAUDE, error: "Timed out", kind: "failed" },
       session: spoken,
     });
-    render(<VoiceView editor={null} voice={voice} />);
+    render(() => <VoiceView editor={null} voice={voice} />);
 
     expect(
       screen.getByRole("button", { name: new RegExp(MASTRA.name) })
@@ -330,11 +325,11 @@ describe("with every agent installed", () => {
 });
 
 describe("the words being said", () => {
-  it("streams what is being said as the conversation's last line, under the sentences already kept", () => {
+  it("streams what is being said as the conversation's last line, under the sentences already kept", async () => {
     const { live, voice } = fakeVoice({ phase: "recording", session: spoken });
     showPlace(voice);
 
-    act(() => {
+    await act(() => {
       live({ interim: "and the footer" });
     });
 
@@ -345,14 +340,14 @@ describe("the words being said", () => {
     expect(screen.getAllByText("Make the save button blue")).toHaveLength(1);
   });
 
-  it("keeps listening while a sentence is heard but its words are not in yet", () => {
+  it("keeps listening while a sentence is heard but its words are not in yet", async () => {
     const { live, voice } = fakeVoice({ phase: "recording" });
     showPlace(voice);
 
     const conversation = screen.getByRole("list", { name: CONVERSATION_NAME });
     const recording = within(conversation).getAllByRole("listitem").at(-1);
     const listening = recording?.textContent;
-    act(() => {
+    await act(() => {
       live({ interim: "…" });
     });
 
@@ -361,14 +356,14 @@ describe("the words being said", () => {
 });
 
 describe("while recording", () => {
-  it("names the element under the pointer, not its text", () => {
+  it("names the element under the pointer, not its text", async () => {
     const { live, voice } = fakeVoice({ phase: "recording" });
     const target = document.createElement("button");
     target.textContent = "Save changes";
     document.body.append(target);
     showPlace(voice);
 
-    act(() => {
+    await act(() => {
       live({ pointed: target });
     });
 
@@ -378,11 +373,11 @@ describe("while recording", () => {
     target.remove();
   });
 
-  it("pauses", () => {
+  it("pauses", async () => {
     const { actions, voice } = fakeVoice({ phase: "recording" });
     showPlace(voice);
 
-    fireEvent.click(screen.getByRole("button", { name: PAUSE_NAME }));
+    await fireEvent.click(screen.getByRole("button", { name: PAUSE_NAME }));
 
     expect(actions.pause).toHaveBeenCalledOnce();
   });
@@ -401,12 +396,12 @@ function listeningPicker(): HTMLElement {
 }
 
 describe("changing course while recording", () => {
-  it("keeps the language folded until asked for", () => {
+  it("keeps the language folded until asked for", async () => {
     const { voice } = fakeVoice({ phase: "recording" });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
     const folded = screen.queryByRole("combobox", { name: LANGUAGE_NAME });
-    fireEvent.click(listeningPicker());
+    await fireEvent.click(listeningPicker());
 
     expect(folded).toBeNull();
     expect(screen.getByRole("combobox", { name: LANGUAGE_NAME })).toBeTruthy();
@@ -416,12 +411,12 @@ describe("changing course while recording", () => {
 describe("the pickers while recording", () => {
   it("switch the agent, live mode and the language as you talk", async () => {
     const { actions, voice } = fakeVoice({ phase: "recording" });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
-    fireEvent.click(writerPicker());
+    await fireEvent.click(writerPicker());
     await pickOption(AGENT_SELECT_NAME, CODEX.name);
-    fireEvent.click(screen.getByRole("switch", { name: LIVE_NAME }));
-    fireEvent.click(listeningPicker());
+    await fireEvent.click(screen.getByRole("switch", { name: LIVE_NAME }));
+    await fireEvent.click(listeningPicker());
     await pickOption(LANGUAGE_NAME, "French (France)");
 
     expect(actions.setPreferences.mock.calls).toStrictEqual([
@@ -431,12 +426,12 @@ describe("the pickers while recording", () => {
     ]);
   });
 
-  it("offer each agent once, in the choice that applies to what comes next", () => {
+  it("offer each agent once, in the choice that applies to what comes next", async () => {
     const { voice } = fakeVoice({ phase: "recording", session: written });
-    render(<VoiceHarness voice={voice} />);
+    render(() => <VoiceHarness voice={voice} />);
 
-    fireEvent.click(writerPicker());
-    openOptions(AGENT_SELECT_NAME);
+    await fireEvent.click(writerPicker());
+    await openOptions(AGENT_SELECT_NAME);
     const offers = [
       ...screen.queryAllByRole("option"),
       ...screen.queryAllByRole("button"),
