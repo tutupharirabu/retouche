@@ -49,7 +49,7 @@ Aturan keamanan tidak kalah oleh preferensi gaya. Kalau kode dan dokumen berbeda
 - Nilai bersama tinggal di satu tempat: token overlay di `theme.ts`, konstanta tata letak (`SURFACE_GAP`, `PANEL_WIDTH`, `PIN_MIN_VIEWPORT`, `SNAP_MS`) di `client/surface/dock-geometry.ts`, urutan lapisan di `Z_INDEX`, header protokol di `protocol.ts`.
 - CSS overlay ditulis sebagai string di `packages/tiksara/src/client/styles/*.ts` atau `*-styles.ts` domainnya, lalu diinjeksi ke shadow root. Jangan menambah stylesheet global atau Tailwind untuk overlay.
 - Komentar satu baris, hanya untuk "mengapa" yang tidak terlihat dari kode. Tanpa komentar naratif atau kode yang dikomentari.
-- Jangan menambah dependency untuk beberapa baris logika; pakai stdlib atau yang sudah terpasang. Dependency baru butuh alasan konkret dan persetujuan user; pastikan `packages/tiksara/THIRD-PARTY-NOTICES.md` dan `check:package` tetap benar bila ada modul yang dibundel.
+- Jangan menambah dependency untuk beberapa baris logika; pakai stdlib atau yang sudah terpasang. Dependency baru butuh alasan konkret dan persetujuan user; pastikan `packages/tiksara/licenses/THIRD-PARTY-NOTICES.md` dan `check:package` tetap benar bila ada modul yang dibundel.
 
 ## Performa
 
@@ -78,7 +78,7 @@ Aturan keamanan tidak kalah oleh preferensi gaya. Kalau kode dan dokumen berbeda
 - Verifikasi sesuai `tech.md` §Verifikasi sudah dijalankan setelah edit terakhir.
 - Tidak ada file sementara atau server uji yang masih hidup.
 - Dokumen yang terdampak ikut diperbarui: token atau komponen → `DESIGN.md` dan `tokens.json`; config atau opsi → `docs/configuration.md`; perilaku overlay → `docs/overlay.md`; voice → `docs/voice.md`; kontrak modul → `structure.md`; perintah atau CI → `tech.md`; fitur yang terlihat pengguna → `README.md` dan `packages/tiksara/PROMPT.md` bila setup berubah.
-- `packages/tiksara/THIRD-PARTY-NOTICES.md` dan `check:package` tetap benar bila dependency, export, atau modul yang dibundel berubah.
+- `packages/tiksara/licenses/THIRD-PARTY-NOTICES.md` dan `check:package` tetap benar bila dependency, export, atau modul yang dibundel berubah.
 
 ## Laporan akhir
 

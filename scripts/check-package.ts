@@ -50,7 +50,7 @@ function bundledPackages(dist: string): Set<string> {
 
 function noticeProblems(installed: string): string[] {
   const notices = readFileSync(
-    join(installed, "THIRD-PARTY-NOTICES.md"),
+    join(installed, "licenses", "THIRD-PARTY-NOTICES.md"),
     "utf-8"
   );
   const bundled = bundledPackages(join(installed, "dist"));
