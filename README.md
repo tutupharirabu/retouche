@@ -5,7 +5,7 @@ Based on [Retouche](https://github.com/damien-schneider/retouche) by Damien Schn
 A dev overlay for Vue 3 apps, Nuxt included. It puts a dot on every element whose call site overrides your design system's typography, and on every nested corner that doesn't fit the corner it sits in.
 
 <p align="center">
-  <img src=".github/assets/tiksara-inspector.png" alt="A Vue page with numbered orange arrows on its overridden texts. The Tiksara panel on the left inspects the first Heading override: text-5xl 48px replaced by text-6xl 60px, traced from the call site in App.vue to the component's own template" width="100%">
+  <img src=".github/assets/tiksara-inspector.png" alt="A Vue page with numbered ochre arrows on its overridden texts. The Tiksara panel on the left inspects the first Heading override: text-5xl 48px replaced by text-6xl 60px, traced from the call site in App.vue to the component's own template" width="100%">
 </p>
 
 `<Heading class="text-6xl">` compiles, passes review, and quietly forks the type scale. Tiksara reads the rendered Vue component tree, finds every `class` and `style` that changes the typography of a component you listed, and marks it on the page. Click a dot to see the call site, the component it overrides, and a before/after diff measured in the browser. Then fix the call site, or keep the override.

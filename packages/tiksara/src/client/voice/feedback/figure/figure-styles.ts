@@ -47,7 +47,7 @@ ${HOVER_CAPABLE} {
 .dt-voice-view[data-develop="developing"]::before {
   content: ""; position: absolute; inset: 0;
   background:
-    radial-gradient(34% 46% at var(--focus-x) var(--focus-y), color-mix(in oklab, var(--rt-accent) 55%, #ffe2c2), transparent),
+    radial-gradient(34% 46% at var(--focus-x) var(--focus-y), color-mix(in oklab, var(--rt-accent) 55%, #f9f9e1), transparent),
     radial-gradient(56% 66% at calc(var(--focus-x) + 12%) calc(var(--focus-y) + 16%), color-mix(in oklab, var(--rt-accent) 75%, var(--rt-error)), transparent);
   filter: blur(18px); opacity: .5; transform-origin: var(--focus-x) var(--focus-y);
   animation: dt-voice-brew 2.8s ease-in-out infinite alternate;
@@ -82,7 +82,7 @@ ${HOVER_CAPABLE} {
    filter or transform, which would isolate the cross from the picture it inverts. */
 .dt-shot-viewer-close {
   position: absolute; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; border-radius: var(--rt-pill); color: #fff; pointer-events: auto;
+  width: 36px; height: 36px; border-radius: 12px; color: #fff; pointer-events: auto;
 }
 /* Its hover disc inverts too, so it shows on white as on black; the cross, set above it, inverts the disc in turn. */
 .dt-shot-viewer-close::before {
