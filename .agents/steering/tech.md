@@ -57,7 +57,7 @@ npm menyimpan salinan tarball. Setelah `bun run pack` berikutnya, hapus `node_mo
 | Deteksi/measure override, corner, config | test Vitest untuk aturan itu (tambahkan kasus untuk perilaku baru) + `bun run typecheck` |
 | Handler/guard/pairing/route server | test Vitest guard/route; jangan melemahkan test host/origin/mesin/pairing lama |
 | Voice, agent, transcriber, follow, apply | test Vitest terkait; untuk apply pastikan `voice.apply` tetap default false dan test izin tetap benar |
-| Export paket, entry build, dependency/font yang dibundel | `bun run build`, `bun run pack`, `bun run check:package`, perbarui `packages/tiksara/THIRD-PARTY-NOTICES.md` bila perlu |
+| Export paket, entry build, dependency/font yang dibundel | `bun run build`, `bun run pack`, `bun run check:package`, perbarui `packages/tiksara/licenses/THIRD-PARTY-NOTICES.md` bila perlu |
 | Opsi/config baru | test schema/config + perbarui `docs/configuration.md` atau `docs/voice.md` |
 
 Test dijalankan tanpa seluruh suite bila satu file cukup: `bunx vitest run <path>`. Contoh dijalankan manual di browser; tidak ada E2E otomatis.

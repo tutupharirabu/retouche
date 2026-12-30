@@ -143,4 +143,4 @@ Bug reports and small fixes are welcome. [CONTRIBUTING.md](https://github.com/tu
 
 ## License
 
-[MIT](https://github.com/tutupharirabu/tiksara/blob/main/LICENSE). The original work is copyright Damien Schneider. Bundled third-party code is listed in [THIRD-PARTY-NOTICES.md](https://github.com/tutupharirabu/tiksara/blob/main/packages/tiksara/THIRD-PARTY-NOTICES.md).
+[MIT](https://github.com/tutupharirabu/tiksara/blob/main/LICENSE). Based on Retouche, copyright Damien Schneider.

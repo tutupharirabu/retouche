@@ -52,7 +52,7 @@ Risikonya ada di dev route: ia membaca file sumber, membuka editor, menyimpan ke
 
 ## Dependency dan distribusi
 
-- `packages/tiksara/dist` memuat bundle. Setiap modul pihak ketiga atau font yang dibundel harus tercatat di `packages/tiksara/THIRD-PARTY-NOTICES.md`; `bun run check:package` membandingkan bundle dan notice.
+- `packages/tiksara/dist` memuat bundle. Setiap modul pihak ketiga atau font yang dibundel harus tercatat di `packages/tiksara/licenses/THIRD-PARTY-NOTICES.md`; `bun run check:package` membandingkan bundle dan notice.
 - Jangan menjalankan skrip instalasi dari dependency baru tanpa meninjaunya. Jangan menambahkan postinstall yang mengunduh atau menjalankan kode.
 - Font overlay dibundel sebagai data URL dan didaftarkan sebagai `Tiksara Sans` agar tidak bergantung pada halaman.
 - Jangan menaruh token npm, `.npmrc`, atau secret di repo. Publikasi npm dilakukan hanya oleh pemilik.
