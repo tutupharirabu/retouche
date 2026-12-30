@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, shallowRef, Teleport } from "vue";
 
+import { registerOverlayFont } from "../../theme/overlay-font";
 import { view } from "../../view/view";
 import { stopEventsAtHost, WIDGET_MARKER } from "../widget-events";
 
@@ -12,6 +13,7 @@ export const ShadowPortal = view<{ styles: string }>(
     stopEventsAtHost(host);
     const root = shallowRef<ShadowRoot | null>(null);
     onMounted(() => {
+      registerOverlayFont();
       document.body.append(host);
       root.value = host.attachShadow({ mode: "open" });
     });

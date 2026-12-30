@@ -27,7 +27,7 @@ export const MEASURED_STYLES = `
 .dt-corner-fits { stroke: var(--rt-text); stroke-dasharray: 3 4; }
 .dt-corner-inset { stroke: var(--rt-text-faint); stroke-width: 1; }
 .dt-corner-labels text { fill: var(--rt-text-muted); }
-.dt-corner-value { fill: var(--rt-text); font-variant-numeric: tabular-nums; font-weight: 550; }
+.dt-corner-value { fill: var(--rt-text); font-variant-numeric: tabular-nums; font-weight: var(--rt-weight-strong); }
 .dt-corner-label-element .dt-corner-value { fill: var(--rt-accent-ink); }
 .dt-value { color: var(--rt-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 16px; overflow-wrap: anywhere; }
 .dt-value[data-change="added"] { color: var(--rt-text); }
@@ -85,13 +85,13 @@ export const SOURCE_STYLES = `
 export const INSPECTOR_STYLES = `${MEASURED_STYLES}${SOURCE_STYLES}
 .dt-inspector { display: flex; flex-direction: column; gap: 14px; }
 .dt-inspector-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; padding: 0 2px; }
-.dt-inspector-head .dt-num { min-width: 0; height: auto; padding: 0; font-size: 17px; line-height: 24px; text-box: none; }
+.dt-inspector-head .dt-num { min-width: 0; height: auto; padding: 0; font-size: var(--rt-type-lead); line-height: 24px; text-box: none; }
 .dt-inspector-head .dt-btn, .dt-inspector-head .dt-info-button { margin-left: auto; }
 .dt-inspector-head .dt-btn[aria-pressed] { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.dt-inspector-head h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 600; line-height: 24px; text-wrap: balance; overflow-wrap: anywhere; }
+.dt-inspector-head h2 { min-width: 0; margin: 0; color: var(--rt-text-title); font-size: var(--rt-type-lead); font-weight: var(--rt-weight-strong); letter-spacing: -.015em; line-height: 24px; text-wrap: balance; overflow-wrap: anywhere; }
 .dt-inspector-head h2:focus { outline: none; }
 .dt-section { display: flex; flex-direction: column; gap: 8px; }
-.dt-section-title { margin: 0 2px; color: var(--rt-text-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
+.dt-section-title { margin: 0 2px; color: var(--rt-text-muted); font-size: var(--rt-type-caption); font-weight: var(--rt-weight-medium); line-height: 16px; }
 .dt-trace { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .dt-trace-step { --head-h: 26px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px 10px; min-width: 0; }
 .dt-trace .dt-section-title { margin: 0 0 0 2px; line-height: var(--head-h); white-space: nowrap; }
@@ -117,7 +117,7 @@ export const INSPECTOR_STYLES = `${MEASURED_STYLES}${SOURCE_STYLES}
 .dt-expand-pill {
   position: relative; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 9px 0 6px;
   border-radius: var(--rt-pill); background: var(--rt-bg); box-shadow: var(--rt-shadow-low); color: var(--rt-text-muted);
-  font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1; white-space: nowrap;
+  font-size: var(--rt-type-micro); font-weight: var(--rt-weight-medium); font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1; white-space: nowrap;
   transition: opacity 140ms var(--rt-ease), translate 140ms var(--rt-ease), color 120ms var(--rt-ease), background-color 120ms var(--rt-ease);
 }
 .dt-expand-pill::after { content: ""; position: absolute; inset: -2px -4px; }

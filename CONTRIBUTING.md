@@ -90,7 +90,7 @@ Nothing is published to npm yet. Never commit an npm token or a repository `.npm
 | `packages/tiksara/src/client/shell` | Shadow-DOM portal, popovers and tooltips in `floating/`, icons, hover targets, stored preferences, widget events |
 | `packages/tiksara/src/client/motion` | How overlay parts enter, leave and morph |
 | `packages/tiksara/src/client/release` | The notice that a newer version is on npm |
-| `packages/tiksara/src/client/theme` | The app's light or dark theme read from the page, the choice that overrides it, and its switch |
+| `packages/tiksara/src/client/theme` | The app's light or dark theme read from the page, the choice that overrides it, and its switch; the overlay's own typeface, Instrument Sans in `fonts/`, inlined into the build and registered as `Tiksara Sans` |
 | `packages/tiksara/src/client/styles` | Overlay CSS as strings, injected into the shadow root |
 | `packages/tiksara/src/server` | Dev route handler, in `source/` the source reader, in `editor/` the choice and opening of the editor, in `guard/` the checks on who may call the route, in `adapters/` the Vite plugin and the marks it adds to Vue templates, and in `voice/` the voice sessions kept in the user's data folder and their history route, the writers behind one backend (the Claude Code, Codex and Mastra Code CLIs, ACP agents and OpenAI-compatible endpoints), the speech-to-text keys, in `voice/follow/` the feed `tiksara next` and `tiksara mcp` serve to a following agent, and in `voice/apply/` edit mode: `tiksara apply` running the agent on each card, the permissions it passes to the page, and the route that starts, streams and stops it |
 | `packages/tiksara/src/vue` | `mountTiksara`, the package's main entry |

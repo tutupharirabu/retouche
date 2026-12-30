@@ -72,7 +72,7 @@ function share(part: number, whole: number): string {
 function shotLine(moment: VoiceMoment, shot: VoiceStoredShot): string {
   const { rect } = moment;
   const marks = isMarkedFor(shot, moment)
-    ? ". The orange outline and arrow point at it and are not part of the app"
+    ? ". The ochre outline and arrow point at it and are not part of the app"
     : "";
   return `Screenshot: ${shot.path}, the element ${share(rect.x, shot.width)} from the left and ${share(rect.y, shot.height)} from the top${marks}`;
 }
