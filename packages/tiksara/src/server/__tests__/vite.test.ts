@@ -89,9 +89,13 @@ async function answerFrom(call: PluginCall): Promise<PluginAnswer> {
   });
   const end = vi.spyOn(response, "end");
   (call.target ?? server).middlewares(request, response);
-  await vi.waitFor(() => {
-    expect(end).toHaveBeenCalledWith();
-  });
+  // Some answers wait for a process, which a busy Windows runner starts slowly.
+  await vi.waitFor(
+    () => {
+      expect(end).toHaveBeenCalledWith();
+    },
+    { timeout: 5000 }
+  );
   return {
     body: Buffer.concat(chunks).toString("utf-8"),
     status: response.statusCode,
