@@ -21,6 +21,7 @@ const LANGUAGES = [
   "ko-KR",
   "zh-CN",
   "hi-IN",
+  "id-ID",
 ];
 
 function languageName(names: Intl.DisplayNames, code: string): string {
