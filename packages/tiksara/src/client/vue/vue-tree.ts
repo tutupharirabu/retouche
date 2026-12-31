@@ -20,7 +20,13 @@ export interface VueInstance {
   render: object | null;
   /** Missing until an async setup resolves. */
   subTree: VueVNode | null | undefined;
-  type: object & { __file?: string; __name?: string; name?: string };
+  type: object & {
+    __file?: string;
+    /** Set by the build on what hot reload can swap, so never on a prebuilt library. */
+    __hmrId?: string;
+    __name?: string;
+    name?: string;
+  };
   update: () => void;
   vnode: VueVNode;
 }
@@ -39,6 +45,7 @@ export interface VueSource {
 }
 
 const ASYNC_WRAPPER = "AsyncComponentWrapper";
+const INSTALLED_PACKAGE = /[\\/]node_modules[\\/]/u;
 const SFC_NAME = /(?<name>[^\\/]+)\.vue$/u;
 
 function isVNode(value: unknown): value is VueVNode {
@@ -115,6 +122,13 @@ export function vueName(
   return name ?? compiled ?? SFC_NAME.exec(file)?.groups?.name ?? null;
 }
 
+/** Whether the app wrote the component, rather than a library it installed. */
+export function isInApp({ type }: VueInstance): boolean {
+  return type.__file === undefined
+    ? type.__hmrId !== undefined
+    : !INSTALLED_PACKAGE.test(type.__file);
+}
+
 /** The vnode as a template writes it: an async component is written as its wrapper. */
 export function writtenVNode({ vnode }: VueInstance): VueVNode {
   let written = vnode;
@@ -132,7 +146,7 @@ export function firstElement(instance: VueInstance): Element | null {
   return found?.el instanceof Element ? found.el : null;
 }
 
-function siteOf(vnode: VueVNode | null): VueSite | null {
+export function siteOf(vnode: VueVNode | null): VueSite | null {
   return readVueSite(vnode?.props ?? null);
 }
 
@@ -146,6 +160,30 @@ export function sourceOfInstance(owner: VueInstance): VueSource {
     component: siteOf(written),
     owner,
   };
+}
+
+export function elementProps(element: VueNode): CallProps {
+  return element.__vnode?.props ?? {};
+}
+
+/** The tags an element's class or style came through, from its own to the one that wrote it. */
+export function passedThrough(
+  element: VueNode,
+  passes: (props: CallProps) => boolean
+): VueVNode[] {
+  const passed: VueVNode[] = [];
+  let vnode: VueVNode | null | undefined = element.__vnode;
+  while (vnode) {
+    passed.push(vnode);
+    const ctx: VueInstance | null = vnode.ctx;
+    const outer: VueVNode | null = ctx && writtenVNode(ctx);
+    const isPassed: boolean =
+      outer !== null &&
+      passes(outer.props ?? {}) &&
+      (!siteOf(vnode) || (ctx !== null && firstElement(ctx) === element));
+    vnode = isPassed ? outer : null;
+  }
+  return passed;
 }
 
 /** Climbs out of the parts a library draws, which carry no site, to the tag the app wrote. */

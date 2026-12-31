@@ -7,11 +7,42 @@ import {
   watchedGroupsOf,
 } from "./find-overrides";
 
+/** Viewport widths in px, from the first up to the second. */
+export type WidthRange = readonly [number, number];
+
+/** What an element gets where a change applies, as CSS declarations, when that is not at rest. */
+export interface Elsewhere {
+  after: readonly (readonly [string, string])[];
+  before: readonly (readonly [string, string])[];
+  widths: WidthRange;
+}
+
 export interface PropertyChange {
   added: string[];
   appliesAtRest: boolean;
+  elsewhere?: Elsewhere;
   group: WatchedGroup;
   removed: string[];
+}
+
+/** Names the widths of a change that is not at rest: `below 810px`. */
+export function widthsText({ elsewhere }: PropertyChange): string | null {
+  const [from, to] = (elsewhere?.widths ?? [0, Number.POSITIVE_INFINITY]).map(
+    Math.ceil
+  );
+  if (
+    from === undefined ||
+    to === undefined ||
+    (from === 0 && to === Number.POSITIVE_INFINITY)
+  ) {
+    return null;
+  }
+  if (from === 0) {
+    return `below ${to}px`;
+  }
+  return to === Number.POSITIVE_INFINITY
+    ? `from ${from}px`
+    : `${from}px to ${to - 1}px`;
 }
 
 interface ClassListChange {

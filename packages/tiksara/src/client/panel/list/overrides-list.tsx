@@ -1,19 +1,19 @@
-import {
-  type PropertyChange,
-  propertyChanges,
-} from "../../../rules/class-diff";
+import type { PropertyChange } from "../../../rules/class-diff";
 import { CornerRows } from "../../corners/corner-rows";
 import type { CornerFinding } from "../../corners/measure/measure-corners";
 import { RenderCount } from "../../inspector/inspector";
 import { presence } from "../../motion/presence";
 import type { CallSite } from "../../overrides/call-sites";
-import type { OverrideInstance } from "../../overrides/scan-overrides";
+import { changesOf } from "../../overrides/override-changes";
+import type {
+  OverrideInstance,
+  ScanOptions,
+} from "../../overrides/scan-overrides";
 import { hoverTarget } from "../../shell/hover-target";
 import { PROPERTY_NAMES } from "../../shell/property-icons";
-import { readSheetGroups } from "../../stylesheets/sheet-groups";
 import { attached } from "../../view/attached";
 import { view } from "../../view/view";
-import { componentTag } from "../element-names";
+import { instanceTag } from "../element-names";
 import { CORNER_LENS, type Lens, propertiesOf } from "../property-lenses";
 import { focusNeighbourRow } from "./row-keys";
 import { type BeforeClasses, useBeforeClasses } from "./use-before-classes";
@@ -62,17 +62,13 @@ const RowChange = view<RowChangeProps>(
   { beforeClasses: null, instance: null },
   (props) => () => {
     const { beforeClasses, instance } = props;
-    const pairs = replacements(
-      propertyChanges({
-        componentClasses: beforeClasses ?? [],
-        overrides: instance.overrides,
-        sheetGroups: readSheetGroups(),
-      })
-    );
+    const pairs = replacements(changesOf(instance, beforeClasses ?? []));
     return (
       <span
         class="dt-row-change"
-        data-pending={beforeClasses === undefined}
+        data-pending={
+          instance.kind === "component" && beforeClasses === undefined
+        }
         title={pairs
           .map(([removed, added]) =>
             removed === "" ? added : `${removed} -> ${added}`
@@ -158,23 +154,27 @@ function emptyTitleOf(filter: Lens | null): string {
     : `No ${PROPERTY_NAMES[filter].toLowerCase()} overrides left`;
 }
 
+function watchedText({ components, config }: ScanOptions): string {
+  const count = components.length;
+  const watched = [
+    count > 0 && `${count} ${count === 1 ? "component" : "components"}`,
+    config.elements && "plain HTML elements",
+  ].filter(Boolean);
+  return `Watching ${watched.join(" and ")}.`;
+}
+
 interface EmptyOverridesProps {
-  components: string[];
   filter: Lens | null;
+  scan: ScanOptions;
 }
 
 const EmptyOverrides = view<EmptyOverridesProps>(
   "EmptyOverrides",
-  { components: null, filter: null },
+  { filter: null, scan: null },
   (props) => () => (
     <div class="dt-empty">
       <p class="dt-empty-title">{emptyTitleOf(props.filter)}</p>
-      {props.filter === null && (
-        <p>
-          Watching {props.components.length}{" "}
-          {props.components.length === 1 ? "component" : "components"}.
-        </p>
-      )}
+      {props.filter === null && <p>{watchedText(props.scan)}</p>}
     </div>
   )
 );
@@ -213,7 +213,7 @@ const SiteGroups = view<SiteGroupsProps>(
     return groups.map(([component, group]) => (
       <section aria-label={component} key={component} {...attached(presence)}>
         <h3 class="dt-group">
-          {componentTag(component)}
+          {group[0] && instanceTag(group[0].lead)}
           {isCounted && <span class="dt-group-count">{group.length}</span>}
         </h3>
         <ul class="dt-list">
@@ -236,7 +236,6 @@ const SiteGroups = view<SiteGroupsProps>(
 );
 
 interface OverridesListProps {
-  components: string[];
   corners: CornerFinding[];
   filter: Lens | null;
   hoveredKey: string | null;
@@ -244,6 +243,7 @@ interface OverridesListProps {
   onHover: (instance: OverrideInstance | null) => void;
   onInspect: (element: Element) => void;
   onSelect: (instance: OverrideInstance) => void;
+  scan: ScanOptions;
   siteNumbers: Map<string, number>;
   sites: CallSite[];
 }
@@ -251,7 +251,6 @@ interface OverridesListProps {
 export const OverridesList = view<OverridesListProps>(
   "OverridesList",
   {
-    components: null,
     corners: null,
     filter: null,
     hoveredKey: null,
@@ -259,6 +258,7 @@ export const OverridesList = view<OverridesListProps>(
     onHover: null,
     onInspect: null,
     onSelect: null,
+    scan: null,
     siteNumbers: null,
     sites: null,
   },
@@ -268,9 +268,9 @@ export const OverridesList = view<OverridesListProps>(
       () => props.isShown
     );
     return () => {
-      const { components, corners, filter, sites } = props;
+      const { corners, filter, scan, sites } = props;
       if (sites.length === 0 && corners.length === 0) {
-        return <EmptyOverrides components={components} filter={filter} />;
+        return <EmptyOverrides filter={filter} scan={scan} />;
       }
       const groups = groupByComponent(sites);
       // A count on a lone group repeats the lens total.

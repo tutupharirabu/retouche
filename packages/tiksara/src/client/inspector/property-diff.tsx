@@ -1,8 +1,9 @@
-import type { PropertyChange } from "../../rules/class-diff";
+import { type PropertyChange, widthsText } from "../../rules/class-diff";
 import type { WatchedGroup } from "../../rules/class-groups";
-import type {
-  ComputedReading,
-  OverrideMeasurement,
+import {
+  type ComputedReading,
+  type OverrideMeasurement,
+  readingOf,
 } from "../overrides/strip/strip-override";
 import { PROPERTY_NAMES, PropertyIcon } from "../shell/property-icons";
 import { view } from "../view/view";
@@ -76,7 +77,7 @@ const ComponentSide = view<ComponentSideProps>(
 interface DiffRowProps {
   change: PropertyChange;
   isMeasured: boolean;
-  reading: ComputedReading | null;
+  reading: Pick<ComputedReading, "after" | "before"> | null;
 }
 
 const DiffRow = view<DiffRowProps>(
@@ -84,13 +85,13 @@ const DiffRow = view<DiffRowProps>(
   { change: null, isMeasured: null, reading: null },
   (props) => () => {
     const { change, isMeasured, reading } = props;
-    const values = change.appliesAtRest ? reading : null;
-    const before = values?.before ?? "";
-    const after = values?.after ?? "";
+    const before = reading?.before ?? "";
+    const after = reading?.after ?? "";
     const isUnchanged =
-      values !== null &&
-      values.before !== null &&
-      values.before === values.after;
+      reading !== null &&
+      reading.before !== null &&
+      reading.before === reading.after;
+    const widths = widthsText(change);
     return (
       <li class="dt-diff-row">
         <span class="dt-diff-group">
@@ -113,6 +114,7 @@ const DiffRow = view<DiffRowProps>(
               <Value group={change.group} isAdded value={after} />
             )}
           </span>
+          {widths !== null && <span class="dt-diff-note">{widths}</span>}
           {isUnchanged && <span class="dt-diff-note">no visible change</span>}
         </span>
       </li>
@@ -130,17 +132,14 @@ export const PropertyDiff = view<PropertyDiffProps>(
   { changes: null, measurement: null },
   (props) => () => {
     const { changes, measurement } = props;
-    const readings = measurement?.readings ?? [];
     return (
       <ul aria-label="Overridden properties" class="dt-diff">
         {changes.map((change) => (
           <DiffRow
             change={change}
             isMeasured={Boolean(measurement?.beforeClasses)}
-            key={`${change.group}:${change.added.join(" ")}`}
-            reading={
-              readings.find(({ group }) => group === change.group) ?? null
-            }
+            key={[change.group, ...change.removed, ...change.added].join(" ")}
+            reading={readingOf(change, measurement)}
           />
         ))}
       </ul>

@@ -32,6 +32,6 @@ describe("a config with several mistakes", () => {
     ).getAllByRole("listitem");
     expect(
       issues.map((issue) => issue.querySelector("code")?.textContent)
-    ).toStrictEqual(["allow.0", "components", "props.fz", "props.style"]);
+    ).toStrictEqual(["allow.0", "props.fz", "props.style", "components"]);
   });
 });

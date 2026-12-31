@@ -12,7 +12,8 @@ function escapeLength(selector: string, backslash: number): number {
   return 1 + (hex ? hex[0].length : 1);
 }
 
-function maskNested(selector: string): string {
+/** Blanks escapes and what brackets hold, at the same length. */
+export function maskNested(selector: string): string {
   let depth = 0;
   let mask = "";
   let index = 0;
@@ -31,7 +32,7 @@ function maskNested(selector: string): string {
   return mask;
 }
 
-function unescapeClass(raw: string): string {
+export function unescapeClass(raw: string): string {
   return raw.replaceAll(
     ESCAPE,
     (_match: string, hex: string | undefined, char: string | undefined) =>

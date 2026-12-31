@@ -46,7 +46,7 @@ const BORDER_COLOR = /^border(?:-[a-z]+)*-color$/;
 const CAPITAL = /[A-Z]/g;
 const VENDOR = /^(?:webkit|moz|ms)-/;
 
-function cssProperty(key: string): string {
+export function cssProperty(key: string): string {
   const kebab = key.replaceAll(CAPITAL, (letter) => `-${letter.toLowerCase()}`);
   return VENDOR.test(kebab) ? `-${kebab}` : kebab;
 }

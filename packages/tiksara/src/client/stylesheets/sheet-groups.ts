@@ -22,7 +22,7 @@ interface Snapshot {
   sheets: IndexedSheet[];
 }
 
-const TAILWIND_FALLBACK = /^var\(--tw-[\w-]+,/;
+const YIELDING = /^var\((?<variable>--[\w-]+),/;
 const VAR_REFERENCE = /var\(\s*(?<name>--[\w-]+)/g;
 
 const SHORTHANDS = ["font", "text-decoration"];
@@ -40,9 +40,11 @@ function emptySheet(): IndexedSheet {
   };
 }
 
-function yieldsToTailwindUtility(value: string): boolean {
-  if (!TAILWIND_FALLBACK.test(value)) {
-    return false;
+/** The custom property a whole value gives way to: `--tw-leading` in `var(--tw-leading, 1.3)`. */
+export function yieldedVariable(value: string): string | null {
+  const variable = YIELDING.exec(value)?.groups?.variable;
+  if (variable === undefined) {
+    return null;
   }
   let depth = 1;
   let index = "var(".length;
@@ -51,7 +53,11 @@ function yieldsToTailwindUtility(value: string): boolean {
     depth += Number(char === "(") - Number(char === ")");
     index += 1;
   }
-  return depth === 0 && index === value.length;
+  return depth === 0 && index === value.length ? variable : null;
+}
+
+function yieldsToTailwindUtility(value: string): boolean {
+  return yieldedVariable(value)?.startsWith("--tw-") ?? false;
 }
 
 function addGroups(

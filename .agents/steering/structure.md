@@ -18,6 +18,7 @@ inclusion: always
 | Ikon inline | `client/shell/icons.tsx` atau ikon domain |
 | Deteksi override, class grouping, properti, corner | `src/rules/` |
 | Scan pohon komponen Vue | `client/vue/` |
+| Aturan override token teks di elemen HTML biasa | `src/rules/elements/` |
 | Penjadwalan scan dan pengukuran override | `client/overrides/` |
 | Pembacaan properti tipografi dari stylesheet halaman | `client/stylesheets/` |
 | Code excerpt dan expander | `client/code/` |
@@ -64,8 +65,9 @@ layer.tsx → surface/ (bar, panel, sheet, pin)
 
 - `client/vue/vue-overrides.ts` membaca pohon instance Vue dari container aplikasi, melalui fragment, slot, Suspense, dan async component. Elemen dianggap milik komponen yang menulisnya di template (termasuk slot); template komponen yang dipantau tidak dilaporkan.
 - Aturan penemuan dan grouping class/properti ada di `rules/` (`class-groups.ts`, `style-groups.ts`, `find-overrides.ts`, `props/`). Custom class dibaca lewat properti yang diberikan stylesheet halaman (`client/stylesheets/`).
+- `client/vue/element-overrides.ts` memindai elemen HTML biasa bila `elements: true`. Rule per class dari `client/stylesheets/class-rules.ts`, keputusan di `rules/elements/token-overrides.ts`. Class dan style dibaca dari vnode, bukan DOM, dan hanya tag yang ditulis aplikasi yang dilaporkan: yang punya penanda template, atau yang ditulis komponen aplikasi sendiri (JSX). Urutan menang mengikuti layer, specificity, lalu urutan tulis. Nilai di lebar atau state lain diukur `strip/measure-elsewhere.ts` dan dilewati bila bergantung pada viewport.
 - Call site dikelompokkan di `client/overrides/call-sites.ts`. Scan dijadwalkan ulang saat DOM berubah dan tiap detik; dot hanya untuk elemen dalam 600px viewport/scroll area.
-- Pengukuran dilakukan dengan me-render ulang komponen tanpa override lalu membaca computed style, lalu mengembalikan props dalam task yang sama. Jangan mengubah nilai DOM halaman secara permanen.
+- Pengukuran dilakukan dengan me-render ulang komponen tanpa override lalu membaca computed style, lalu mengembalikan props dalam task yang sama. Untuk elemen biasa, class dan inline style dilepas langsung dari elemennya lalu dikembalikan (`strip/strip-element.ts`); perubahan dari aplikasi selama dilepas selalu menang. Jangan mengubah nilai DOM halaman secara permanen.
 - Nested corner diukur di `client/corners/measure/` dengan toleransi ±1px. Hanya radius yang benar-benar digambar yang dihitung.
 
 ### Dev route dan pairing

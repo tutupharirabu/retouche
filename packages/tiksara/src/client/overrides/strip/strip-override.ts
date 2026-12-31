@@ -1,3 +1,4 @@
+import type { PropertyChange } from "../../../rules/class-diff";
 import {
   COMPUTED_PROPERTY,
   WATCHED_GROUPS,
@@ -6,6 +7,8 @@ import {
 import { stripVue } from "../../vue/vue-overrides";
 import { firstElement } from "../../vue/vue-tree";
 import type { OverrideInstance } from "../scan-overrides";
+import { type ElsewhereReadings, measureElsewhere } from "./measure-elsewhere";
+import { stripElement } from "./strip-element";
 
 export interface ComputedReading {
   after: string;
@@ -17,19 +20,35 @@ export interface ComputedReading {
 export interface OverrideMeasurement {
   afterClasses: string[];
   beforeClasses: string[] | null;
+  elsewhere: ElsewhereReadings;
   readings: ComputedReading[];
 }
 
+/** What a change shows without and with the override, where it applies. */
+export function readingOf(
+  change: PropertyChange,
+  measurement: Pick<OverrideMeasurement, "elsewhere" | "readings"> | null
+): Pick<ComputedReading, "after" | "before"> | null {
+  const found = change.appliesAtRest
+    ? measurement?.readings.find(({ group }) => group === change.group)
+    : measurement?.elsewhere.get(change);
+  return found ?? null;
+}
+
 export function canStripOverride(instance: OverrideInstance): boolean {
-  return !instance.instance.isUnmounted;
+  return instance.kind === "element" || !instance.instance.isUnmounted;
 }
 
 export function stripOverride(instance: OverrideInstance): () => void {
-  return stripVue(instance.instance, instance.overrides);
+  return instance.kind === "element"
+    ? stripElement(instance)
+    : stripVue(instance.instance, instance.overrides);
 }
 
 function hostNode(instance: OverrideInstance): Element | null {
-  return firstElement(instance.instance) ?? instance.node;
+  return instance.kind === "element"
+    ? instance.node
+    : (firstElement(instance.instance) ?? instance.node);
 }
 
 export function measureBeforeClasses(
@@ -39,7 +58,8 @@ export function measureBeforeClasses(
     instances.map((instance) => [instance, null] as const)
   );
   for (const instance of instances) {
-    if (canStripOverride(instance)) {
+    // What an element replaces is known from its classes, without touching the page.
+    if (instance.kind === "component" && canStripOverride(instance)) {
       const restore = stripOverride(instance);
       try {
         before.set(instance, [...(hostNode(instance)?.classList ?? [])]);
@@ -89,6 +109,8 @@ export function measureOverride(
   return {
     afterClasses: after.classes,
     beforeClasses: before?.classes ?? null,
+    elsewhere:
+      instance.kind === "element" ? measureElsewhere(instance) : new Map(),
     readings: groups.map((group, index) => ({
       after: after.values[index] ?? "",
       before: before?.values[index] ?? null,

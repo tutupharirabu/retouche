@@ -1,6 +1,6 @@
 # Using the overlay
 
-Tiksara reports every typography override on the components you list and doesn't grade them. Fix one with a copied prompt, or keep it with the `allow` entry the inspector shows and copies for you.
+Tiksara reports every typography override on the components you list, and on plain HTML elements once the config sets `elements: true`, and doesn't grade them. Fix one with a copied prompt, or keep it with the `allow` entry the inspector shows and copies for you.
 
 Tailwind utilities are read by name; any other class, from CSS Modules, plain CSS or a `<style scoped>` block, by the typography properties the page's stylesheets give it; inline `style` by property; a prop the config's `props` names by what it maps to. Custom theme tokens need no config: `text-caption` reads as a size because the CSS Tailwind generates for it sets `font-size`.
 
@@ -73,6 +73,16 @@ Each step of the code trace ends with a prompt, placed where its change lands: w
 | Allow on every _component_ | Under the config | Add the `allow` entry shown above it to `tiksara.config.ts`, so that override stops being reported on every instance of the component |
 
 With the dev route, the `allow` entry is shown inside your `tiksara.config.ts`, at the line it would take, with the file's own line numbers around it and the rest of the file a click away. When the file can't be read, or its `allow` list doesn't open on a line of its own, the entry is shown alone. The file is found in any folder of the app. The prompts and the entry need no dev route.
+
+### Plain elements
+
+An override on a plain element opens the same inspector, headed by its tag, such as `<p>`. The diff names the text token it replaces, `text-title 26px → leading-[1.2] 24px`, and hold to compare shows the token's own values. A row that applies at other widths names them, such as `below 810px`. The code goes from the template to the token and then the config:
+
+| Prompt | Where | What it asks your agent |
+| --- | --- | --- |
+| Use the token as it is | Under the template | Remove the override, or use another text token that already has these values; when none does, keep the current one and say which comes closest |
+| Add a token for this style | Under the token | Add a text token carrying the override to the theme or stylesheet and use it on the tag |
+| Allow on every `<p>` | Under the config | Add the `allow` entry shown above it to `tiksara.config.ts`, so that override stops being reported on every `<p>` |
 
 ## Nested corners
 

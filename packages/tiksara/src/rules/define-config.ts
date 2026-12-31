@@ -54,11 +54,29 @@ const propsSchema = z.record(z.string().min(1), propReadingSchema).superRefine(
   { when: ({ issues }) => issues.every(({ path }) => (path?.length ?? 0) > 0) }
 );
 
-export const tiksaraConfigSchema = z.strictObject({
-  allow: z.array(allowEntrySchema).optional(),
-  components: z.array(z.string().min(1)).min(1),
-  props: propsSchema.optional(),
-});
+export const tiksaraConfigSchema = z
+  .strictObject({
+    allow: z.array(allowEntrySchema).optional(),
+    components: z.array(z.string().min(1)).optional(),
+    elements: z.boolean().optional(),
+    props: propsSchema.optional(),
+  })
+  .refine(
+    ({ components, elements }) =>
+      elements === true || (components ?? []).length > 0,
+    {
+      message:
+        "List the components to watch, or set `elements` to true to check plain HTML elements.",
+      path: ["components"],
+      // Runs beside other issues, unless `components` or the config itself is already wrong.
+      when: ({ issues }) =>
+        issues.every(
+          ({ code, path }) =>
+            code === "unrecognized_keys" ||
+            (path?.[0] ?? "components") !== "components"
+        ),
+    }
+  );
 
 export type PropReading = z.infer<typeof propReadingSchema>;
 

@@ -1,12 +1,12 @@
 import { computed, type ComputedRef, shallowRef, watchEffect } from "vue";
 
-import { type PropertyChange, propertyChanges } from "../../rules/class-diff";
+import type { PropertyChange } from "../../rules/class-diff";
+import { changesOf } from "../overrides/override-changes";
 import type { OverrideInstance } from "../overrides/scan-overrides";
 import {
   measureOverride,
   type OverrideMeasurement,
 } from "../overrides/strip/strip-override";
-import { readSheetGroups } from "../stylesheets/sheet-groups";
 
 interface OverrideChanges {
   changes: PropertyChange[];
@@ -42,11 +42,7 @@ export function useOverrideChanges(
 
   return computed<OverrideChanges>(() => {
     const measurement = measured.value?.measurement ?? null;
-    const changes = propertyChanges({
-      componentClasses: measurement?.beforeClasses ?? [],
-      overrides: instance().overrides,
-      sheetGroups: readSheetGroups(),
-    });
+    const changes = changesOf(instance(), measurement?.beforeClasses ?? []);
     return { changes, measurement };
   });
 }

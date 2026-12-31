@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   type App,
   type CSSProperties,
-  compile,
   type ComponentOptions,
   createApp,
   defineAsyncComponent,
@@ -12,7 +11,6 @@ import {
 } from "vue";
 
 import { compileConfig } from "../../rules/find-overrides";
-import { markVueSite } from "../../server/adapters/vue-templates";
 import { locateSites } from "../inspector/use-instance-sites";
 import {
   type OverrideInstance,
@@ -25,27 +23,13 @@ import {
 } from "../overrides/strip/strip-override";
 import { WIDGET_MARKER } from "../shell/widget-events";
 import { render } from "../testing/dom";
+import { sfc } from "../testing/sfc";
 import { view } from "../view/view";
 
 const COMPONENTS = ["Heading", "Text"];
 const PROPS = { textSize: "font-size" } as const;
 const config = compileConfig({ components: COMPONENTS, props: PROPS });
 const OPTIONS = { components: COMPONENTS, config };
-
-function sfc(
-  name: string,
-  template: string,
-  rest: ComponentOptions = {}
-): ComponentOptions {
-  return {
-    name,
-    render: compile(template, {
-      filename: `/app/${name}.vue`,
-      nodeTransforms: [markVueSite],
-    }),
-    ...rest,
-  };
-}
 
 const Heading = sfc("Heading", `<h1 class="text-5xl"><slot /></h1>`);
 // As tailwind-merge does: the component's own class is gone from the DOM while the override is there.
@@ -306,6 +290,7 @@ describe("Vue measuring an override", () => {
     expect(measureOverride(onlyInstance())).toStrictEqual({
       afterClasses: ["text-gray-900", "text-sm", "mt-4", "text-lg"],
       beforeClasses: ["text-gray-900", "text-sm", "mt-4"],
+      elsewhere: new Map(),
       readings: [
         {
           after: "14px",
