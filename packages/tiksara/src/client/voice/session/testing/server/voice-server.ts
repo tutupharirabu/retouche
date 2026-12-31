@@ -153,7 +153,8 @@ function analysisRoute(server: ServerState, call: RouteCall): Response {
 
 function shotRoute(server: ServerState, call: RouteCall): Response {
   if (call.method === "GET") {
-    return new Response(new Blob(["shot"], { type: "image/jpeg" }));
+    // Not a Blob: jsdom's own is one Node 22 cannot send.
+    return new Response("shot", { headers: { "content-type": "image/jpeg" } });
   }
   const upload = voiceShotUploadSchema.parse(call.body);
   const session = server.sessions.get(upload.session);
