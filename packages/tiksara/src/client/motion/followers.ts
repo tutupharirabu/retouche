@@ -56,7 +56,7 @@ export async function allFinish(running: Animation[]): Promise<boolean> {
 }
 
 export function animationsOf(
-  element: HTMLElement,
+  element: Element,
   options?: GetAnimationsOptions
 ): Animation[] {
   return "getAnimations" in element ? element.getAnimations(options) : [];

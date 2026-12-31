@@ -237,7 +237,7 @@ Is this the main action of the surface/card?
 
 - Inspector head uses `.dt-num` accent ink and a 17px title; `.dt-diff` rows pair a property icon and label (12px) with measured values (11px, tabular). `.dt-token[data-change="added"]` is tinted ochre; removed values use a dashed outline and muted text.
 - Code trace uses `.dt-code` with a 52px sticky gutter, 12px/19px lines, syntax colors, marked line tinted ochre with a 2px accent bar; removed marks dashed, added marks tinted. Scroll edges fade using scroll timelines.
-- Prompt steps (`.dt-prompt`) show at pointer/focus (always on touch) with Copy prompt `.dt-copy`; labels: "Use an existing variant", "Add a variant for this style", "Allow on every <Component>".
+- Prompt steps (`.dt-prompt`) show at pointer/focus (always on touch) with Copy prompt `.dt-copy`; labels: "Use an existing variant", "Add a variant for this style", "Allow on every <Component>". On a plain element the steps are Template, Token and Config, with "Use the token as it is", "Add a token for this style" and "Allow on every <p>".
 - Hold to compare `.dt-btn` previews the page without the override; compare state strikes overrides and restores component classes.
 
 ### Voice place
@@ -326,7 +326,7 @@ Easing tokens in `theme.ts`:
 
 - Overlay copy is **English only**, sentence case, direct "you"; there is no i18n layer.
 - Buttons name the result: "Start recording", "Pause", "Resume", "Copy all", "Copy what's left", "Record more", "Pin beside the page", "Update to <version>".
-- The product terms are part of the interface: "override", "call site", "component", "nested corner", "note", "session", "feedback card", "what you said", "Written by", "As you talk", "Sessions", "Apply as you talk", "Edit mode". Keep `docs/overlay.md` and `docs/voice.md` in the same words.
+- The product terms are part of the interface: "override", "call site", "component", "plain element", "text token", "nested corner", "note", "session", "feedback card", "what you said", "Written by", "As you talk", "Sessions", "Apply as you talk", "Edit mode". Keep `docs/overlay.md` and `docs/voice.md` in the same words.
 - Errors say what happened and what to do next, in the same tone: "Tiksara does not answer on … Add it to TIKSARA_HOSTS or allowedHosts." No bare "Something went wrong".
 - Counts and durations stay short and tabular: `12 overrides`, `2m 14s`, `1.2k tokens`; labels stay in natural sentence case (the timer in the orb is a micro-label exception).
 - Keyboard keys render as `<kbd>` with the key name, e.g. `Esc`, `⇧Enter`, `⌘C`; titles name the shortcut in parentheses (`Previous override (K)`).

@@ -1,7 +1,7 @@
 import { findOverrides, type Override } from "../../rules/find-overrides";
 import type { CallProps } from "../../rules/props/prop-readings";
 import type {
-  OverrideInstance,
+  ComponentOverride,
   ScanOptions,
 } from "../overrides/scan-overrides";
 import { swapProps } from "../overrides/strip/stripped-props";
@@ -19,13 +19,16 @@ import {
 const FULL_PROPS = 16;
 const KEBAB = /-(?<letter>\w)/gu;
 
-type Identity = VueInstance["type"] | NonNullable<VueInstance["render"]>;
+type Identity =
+  | Element
+  | VueInstance["type"]
+  | NonNullable<VueInstance["render"]>;
 
 const ids = new WeakMap<Identity, number>();
 // Below zero, so they never clash with ids handed out elsewhere.
 let nextId = -1;
 
-function idOf(identity: Identity): number {
+export function idOf(identity: Identity): number {
   const id = ids.get(identity) ?? nextId--;
   ids.set(identity, id);
   return id;
@@ -45,10 +48,8 @@ function readProps(props: CallProps | null): CallProps {
 }
 
 // Hot reload swaps the render function in place.
-function hotRevision(instance: VueInstance, writer: VueInstance): string {
-  return [instance, writer]
-    .map(({ render, type }) => idOf(render ?? type))
-    .join(".");
+export function hotRevision(...instances: VueInstance[]): string {
+  return instances.map(({ render, type }) => idOf(render ?? type)).join(".");
 }
 
 function siteKey(instance: VueInstance, writer: VueInstance): string {
@@ -61,13 +62,13 @@ function siteKey(instance: VueInstance, writer: VueInstance): string {
 export function scanVue({
   components,
   config,
-}: ScanOptions): OverrideInstance[] {
+}: ScanOptions): ComponentOverride[] {
   const instances = vueInstances();
   if (instances.length === 0) {
     return [];
   }
   const sheetGroups = readSheetGroups();
-  return instances.flatMap((instance): OverrideInstance[] => {
+  return instances.flatMap((instance): ComponentOverride[] => {
     const named = vueName(instance);
     const component =
       named !== null && components.includes(named) ? named : null;
@@ -92,6 +93,7 @@ export function scanVue({
             component,
             id: idOf(instance),
             instance,
+            kind: "component",
             node: firstElement(instance),
             overrides,
             revision: hotRevision(instance, writer),

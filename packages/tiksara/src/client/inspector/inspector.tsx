@@ -3,7 +3,7 @@ import { type VNodeChild, useId } from "vue";
 import { presence } from "../motion/presence";
 import type { OverrideInstance } from "../overrides/scan-overrides";
 import { canStripOverride } from "../overrides/strip/strip-override";
-import { componentTag } from "../panel/element-names";
+import { instanceTag } from "../panel/element-names";
 import type { DevRouteState } from "../route/use-dev-route";
 import { InfoTip } from "../shell/info-tip";
 import { attached } from "../view/attached";
@@ -34,10 +34,7 @@ export const RenderCount = view<{ renders: number }>(
       return null;
     }
     return (
-      <span
-        class="dt-chip"
-        title={`This call site renders ${renders} elements`}
-      >
+      <span class="dt-chip" title={`This tag renders ${renders} elements`}>
         <span aria-hidden="true">×{renders}</span>
         <span class="dt-sr-only"> {renders} elements</span>
       </span>
@@ -47,20 +44,20 @@ export const RenderCount = view<{ renders: number }>(
 
 interface InspectorHeadProps {
   action: () => VNodeChild;
-  component: string;
   number: number | undefined;
   renders: number;
+  tag: string;
 }
 
 const InspectorHead = view<InspectorHeadProps>(
   "InspectorHead",
-  { action: null, component: null, number: null, renders: null },
+  { action: null, number: null, renders: null, tag: null },
   (props) => () => {
-    const { action, component, number, renders } = props;
+    const { action, number, renders, tag } = props;
     return (
       <header class="dt-inspector-head">
         <span class="dt-num">{number}</span>
-        <h2 tabindex={-1}>{componentTag(component)}</h2>
+        <h2 tabindex={-1}>{tag}</h2>
         <RenderCount renders={renders} />
         {action()}
       </header>
@@ -110,7 +107,7 @@ export const Inspector = view<InspectorProps>(
             : null,
         changes,
         instance: props.instance,
-        readings: measurement?.readings ?? [],
+        measurement,
       };
       return (
         <div class="dt-inspector" {...attached(presence)}>
@@ -125,9 +122,9 @@ export const Inspector = view<InspectorProps>(
                 <MeasureTip />
               )
             }
-            component={props.instance.component}
             number={props.number}
             renders={props.renders}
+            tag={instanceTag(props.instance)}
           />
           <PropertyDiff changes={changes} measurement={measurement} />
           <CodeSection

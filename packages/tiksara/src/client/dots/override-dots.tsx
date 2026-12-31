@@ -3,6 +3,7 @@ import type { CSSProperties } from "vue";
 import { presence } from "../motion/presence";
 import { callSiteKey, overrideLabels } from "../overrides/call-sites";
 import type { OverrideInstance } from "../overrides/scan-overrides";
+import { instanceName } from "../panel/element-names";
 import { useHeldWhileHovered } from "../shell/hover-target";
 import { attached } from "../view/attached";
 import { view } from "../view/view";
@@ -48,7 +49,7 @@ const DotFace = view<{
       <span
         aria-hidden="true"
         class="dt-dot-chip"
-        data-component={instance.component}
+        data-component={instanceName(instance)}
       >
         <span>{props.labels}</span>
       </span>
@@ -122,7 +123,7 @@ const Dot = view<DotProps>(
       const labels = overrideLabels(instance);
       return (
         <button
-          aria-label={`${number ?? ""} ${instance.component} overrides ${labels}`.trim()}
+          aria-label={`${number ?? ""} ${instanceName(instance)} overrides ${labels}`.trim()}
           aria-pressed={props.isSelected}
           class="dt-dot"
           data-aim={place.value.aim}

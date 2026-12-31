@@ -58,6 +58,32 @@ describe("checking a config written by hand or by an agent", () => {
   });
 });
 
+describe("what the config watches", () => {
+  it("takes plain elements in place of components", () => {
+    expect(
+      issuesOf(tiksaraConfigSchema.safeParse({ elements: true }))
+    ).toStrictEqual([]);
+  });
+
+  it.each([{}, { components: [] }, { elements: false }])(
+    "refuses %j, which watches nothing",
+    (config) => {
+      expect(issuesOf(tiksaraConfigSchema.safeParse(config))).toStrictEqual([
+        ["components", expect.stringContaining("elements")],
+      ]);
+    }
+  );
+
+  it("points at a misspelled field and at the components it leaves out", () => {
+    expect(
+      issuesOf(tiksaraConfigSchema.safeParse({ element: true }))
+    ).toMatchObject([
+      ["", expect.stringContaining("element")],
+      ["components", expect.any(String)],
+    ]);
+  });
+});
+
 describe("a field the config does not know", () => {
   it("points at a misspelled field instead of dropping it", () => {
     expect(

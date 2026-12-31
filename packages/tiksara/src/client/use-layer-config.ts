@@ -25,7 +25,8 @@ function prepare(props: LayerProps): LayerConfig {
     return { config: null, issues, scan: null };
   }
   const config = parsed.data;
-  const scan = { components: config.components, config: compileConfig(config) };
+  const components = config.components ?? [];
+  const scan = { components, config: compileConfig(config) };
   return { config, issues: [], scan };
 }
 

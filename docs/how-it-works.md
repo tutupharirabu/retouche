@@ -22,11 +22,24 @@ Not reported:
 
 Nested rules, stylesheets loaded through `@import` and the ones the page adopts are read too. Stylesheets from another origin cannot be read.
 
+## Plain elements
+
+With `elements: true` in the config, Tiksara also checks the HTML elements your app writes itself. A text token is a class that sets a `font-size` together with a `line-height`, `letter-spacing` or `font-weight`, whatever CSS it comes from: a Tailwind 4 theme's `text-title`, Tailwind 3's `text-lg`, a class of a CSS Module or a `<style scoped>` block, a plain `.title`. Another class or an inline style on the same element that replaces one of those values is an override. A color, a spacing class, or a line height next to a token that carries none is not.
+
+- **The cascade decides.** Layers, specificity and order are followed as the browser does, so a class that loses to the token is not reported. A rule such as `.card .title` counts only on elements it matches.
+- **A class with a size of its own is a token too.** In `title title--big`, a `title--big` that sets its own `font-size` takes over from `title` instead of overriding it. A modifier that only changes the line height, weight or tracking is an override: let your design system's own through with an `allow` entry such as `{ classes: ["*--*"] }`.
+- **Line height on the token.** `text-title/7` replaces the line height of `text-title`, and is compared with it once the page's CSS holds a plain `text-title` too.
+- **Breakpoints and states.** Every width and state is checked, not only the one on screen. In `text-ui leading-[1.3] md:text-title`, `leading-[1.3]` replaces the line height of `text-ui`, and of `md:text-title` from `md` up: each is a row of its own, and the ones that don't apply at the current width name the widths they do.
+- **Same value.** `text-title font-medium` is reported even when the token already is medium, with "no visible change" beside it: that weight stays behind when the token changes.
+- **Whose tag it is.** The override belongs to the tag that wrote the class, so `<NuxtLink class="text-ui leading-[1.3]">` is reported at the `NuxtLink` tag. What a watched component's own template writes is left out, as above.
+
 ## Measuring
 
 To measure, Tiksara renders the component again with the overriding props removed, reads its classes and computed styles, and puts the original props back in the same task. It goes through the component's own render, so a class `tailwind-merge` had dropped comes back in the reading. If the parent renders the component meanwhile, its newer props are the ones kept.
 
-The panel measures each row it lists, for the class the override replaced; the inspector measures the override it opens, for the values too.
+For a plain element, Tiksara takes the overriding classes and styles off the element itself and puts them back in the same task. A class or style the page changes meanwhile is the one kept. For another width or a state such as `hover:`, it writes what the element would get there on the element itself, reads it, and takes it off again in the same task.
+
+The panel measures each component row it lists, for the class the override replaced; the inspector measures the override it opens, for the values too.
 
 ## Call sites
 
@@ -64,5 +77,9 @@ How sessions listen, link speech to what you point at, store their data and run 
 
 - **Vue's internals.** The scan and the measuring read fields Vue does not document. They were tried on Vue 3.5 and Nuxt 4.
 - **JSX and render functions.** Their overrides are found and measured, but without a line number: only `.vue` templates are marked.
+- **Text tokens are classes.** `elements` doesn't read a size set on a tag, an id or a parent (`h1 { … }`, `.prose p { … }`) as a token.
+- **Plain elements in JSX.** Tags written in JSX or a render function are checked, without a line number. A component in plain JavaScript that the build gives no hot reload to can't be told from a library's, and is left out.
+- **Values at other widths.** They are left out when the token depends on the width itself, through `vw`, a relative font size, or a custom property that changes with a breakpoint or a theme.
+- **`text-title/7` alone.** It is not reported when nothing else on the page uses `text-title`, since there is then nothing to compare it with.
 - **`:style` bound to a string.** `:style="'font-size: 20px'"` is not read. A `style` attribute, an object and an array of objects are.
 - **Production builds.** The overlay reads what Vue keeps in development only.

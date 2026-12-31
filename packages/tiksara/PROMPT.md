@@ -1,4 +1,4 @@
-Set up Tiksara in this Vue app. Tiksara is a dev-only overlay: it puts a dot on every element where a call site overrides the typography of a design-system component (`<Text class="text-lg font-bold">`, `<Badge :class="$style.loud">`, `<Heading style="font-size: 40px">`). It also dots every nested corner that doesn't follow the curve of the container it sits in. Clicking a dot shows which properties the override changes, what it replaced, and the code behind it. Tiksara does not judge: the developer decides, override by override, whether to fix the call site or allow it.
+Set up Tiksara in this Vue app. Tiksara is a dev-only overlay: it puts a dot on every element where a call site overrides the typography of a design-system component (`<Text class="text-lg font-bold">`, `<Badge :class="$style.loud">`, `<Heading style="font-size: 40px">`). It can do the same for plain HTML elements that override their own text token (`<p class="text-title leading-[1.2]">`). It also dots every nested corner that doesn't follow the curve of the container it sits in. Clicking a dot shows which properties the override changes, what it replaced, and the code behind it. Tiksara does not judge: the developer decides, override by override, whether to fix the call site or allow it.
 
 Work through these steps in order. Stop and tell me if a precondition fails instead of working around it.
 
@@ -39,7 +39,9 @@ Then list the components to watch. A design-system component belongs on the list
 
 Leave out the ones that do neither, such as providers and layout primitives (`Stack`, `Box`, `Grid`): Tiksara checks typography, not spacing. For a design system installed as a package, start from the components the app uses from it and read the package's files in `node_modules` to sort them.
 
-If the app has no such components, its screens built from plain HTML elements only (a fresh template, for instance), stop and tell me: Tiksara needs at least one component to watch.
+Then check whether templates also write text tokens straight on HTML elements, such as `<p class="text-title">`. A text token is a class that sets a `font-size` together with a `line-height`, `letter-spacing` or `font-weight`: a Tailwind `text-*` utility whose theme entry carries them (Tailwind's own `text-lg` does), or a class in a CSS Module, a `<style scoped>` block or a plain stylesheet.
+
+When they do, set `elements: true` in step 4: next to `components` when the app has both, in place of it when the app has no design-system components. If the app has no such components and templates write no text tokens either, stop and tell me: there is nothing for Tiksara to watch.
 
 Write each name as Vue knows it:
 
@@ -55,11 +57,12 @@ Nothing else needs describing. At a call site, Tiksara reads Tailwind utilities 
 
 Copy `node_modules/tiksara/templates/tiksara.config.ts` to the project root, next to `package.json`, and tailor it:
 
-- `components`: the list from step 3.
+- `components`: the list from step 3. Remove the field when the list is empty and `elements` is on.
+- `elements`: `true` when step 3 calls for it; otherwise leave it out.
 - `allow`: leave it out. The developer reviews each override in the overlay, and when one is intended the overlay copies the exact entry to add. Only add an entry now when the design system's own code or docs say a component is meant to take that override, and name the source in your report.
 - `props`: only when call sites change typography through props other than `class` and `style` (step 1). Write the names in camelCase. Map each prop to the property it sets (`textSize: "font-size"`), to several (`textStyle: ["font-size", "line-height"]`), or to `"style"` for a prop that takes a style object. Leave out props that pick one of the component's own variants, such as `size` or `variant`: those are its API, not overrides.
 
-An `allow` entry is `{ component?: "Text", classes?: ["text-muted-*"], properties?: ["text-color"], corners?: true }`: `classes` are globs on the class name (variants such as `md:` or `hover:` are ignored), `properties` lets any override of those properties through, by class, inline style or prop, `corners: true` keeps the component's nested corners as they are, and without `component` the entry applies to every watched component. An override is let through when it matches either list.
+An `allow` entry is `{ component?: "Text", classes?: ["text-muted-*"], properties?: ["text-color"], corners?: true }`: `classes` are globs on the class name (variants such as `md:` or `hover:` are ignored), `properties` lets any override of those properties through, by class, inline style or prop, `corners: true` keeps the component's nested corners as they are, and without `component` the entry applies to every watched component and plain element. For a plain element, `component` is its tag, such as `"p"`. An override is let through when it matches either list.
 
 ## 5. Wire it up
 
@@ -116,7 +119,7 @@ The overlay talks to its dev route at `/api/tiksara` on the app's own origin: th
 
 - Run the project's typecheck, such as `vue-tsc --noEmit` or `nuxt typecheck`, when it has one.
 - Start the dev server and open the app. Dots should appear on overridden elements, and the Tiksara bar should show a count rather than "Config error".
-- Open a few overrides in the panel. Their code should show under Call site and Component; when the panel asks to add `tiksara()` instead, the browser does not reach `/api/tiksara`: go back to step 6. Each call site should be a line written where the app uses the design system. When it sits inside the design system itself, the component whose code it is belongs on the list from step 3: add it and look again rather than allowing the override.
+- Open a few overrides in the panel. Their code should show under Call site and Component, or under Template for a plain element; when the panel asks to add `tiksara()` instead, the browser does not reach `/api/tiksara`: go back to step 6. Each call site should be a line written where the app uses the design system. When it sits inside the design system itself, the component whose code it is belongs on the list from step 3: add it and look again rather than allowing the override.
 - Open the browser console: nothing should report a blocked Tiksara request, style, image or worklet.
 - Build the app for production and check that the output mentions neither `mountTiksara` nor `data-tiksara`.
 - Report back: where the design system lives and the styling approaches found, the components watched, the ones left out and why, any `allow` entries and where they come from, how many overrides the first page shows, what you changed in the dev setup and why (hostnames, development headers, editor), and, when voice sessions were turned on, which of Claude Code, Codex, Mastra Code and Oh My Pi they can use.

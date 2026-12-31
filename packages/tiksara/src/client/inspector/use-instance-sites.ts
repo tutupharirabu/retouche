@@ -2,7 +2,11 @@ import { computed, type ComputedRef, shallowRef } from "vue";
 
 import type { VueSite } from "../../source/vue-site";
 import { type CodeSite, MISSING_SITE } from "../code/element-source";
-import type { OverrideInstance } from "../overrides/scan-overrides";
+import type {
+  ComponentOverride,
+  OverrideInstance,
+  UnmarkedSite,
+} from "../overrides/scan-overrides";
 import { afterRender } from "../view/after-render";
 import {
   sourceOfElement,
@@ -31,20 +35,20 @@ const NO_SITES: InstanceSites = {
   componentName: null,
 };
 
-function vueSourceOf(source: OverrideInstance | Element): VueSource | null {
+function vueSourceOf(source: ComponentOverride | Element): VueSource | null {
   return source instanceof Element
     ? sourceOfElement(source)
     : sourceOfInstance(source.instance);
 }
 
-function vueCodeSite(site: VueSite | null): CodeSite {
+function vueCodeSite(site: UnmarkedSite | VueSite | null): CodeSite {
   if (!site) {
     return MISSING_SITE;
   }
   const { column, fileName, line } = site;
   return {
     kind: "found",
-    request: { column: column - 1, fileName, line },
+    request: { column: column === null ? null : column - 1, fileName, line },
   };
 }
 
@@ -52,6 +56,9 @@ export async function locateSites(
   source: OverrideInstance | Element,
   _components: readonly string[]
 ): Promise<InstanceSites> {
+  if (!(source instanceof Element) && source.kind === "element") {
+    return { ...NO_SITES, callSite: vueCodeSite(source.source) };
+  }
   const vue = await Promise.resolve(vueSourceOf(source));
   if (!vue) {
     return NO_SITES;

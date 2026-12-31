@@ -2,6 +2,7 @@ import type { VNodeChild } from "vue";
 
 import { CodePanel } from "../code/code-panel";
 import type { CodeMarks } from "../code/source-reading";
+import { instanceName } from "../panel/element-names";
 import { type BrokenRoute, routeFixOf } from "../route/route-fixes";
 import type { DevRouteState } from "../route/use-dev-route";
 import { CallSiteIcon, ComponentIcon, ConfigIcon } from "../shell/icons";
@@ -10,7 +11,9 @@ import { view } from "../view/view";
 import {
   allowEntryOf,
   allowPrompt,
+  existingTokenPrompt,
   existingVariantPrompt,
+  newTokenPrompt,
   newVariantPrompt,
   type OverrideFacts,
 } from "./agent-prompts";
@@ -72,11 +75,29 @@ export const SiteCode = view<{
   );
 });
 
+function callSiteAction(facts: OverrideFacts): StepAction {
+  return facts.instance.kind === "element"
+    ? {
+        label: "Use the token as it is",
+        prompt: existingTokenPrompt(facts),
+        title: `Copy a prompt for your agent: take this override off the <${facts.instance.component}>`,
+      }
+    : {
+        label: "Use an existing variant",
+        prompt: existingVariantPrompt(facts),
+        title: `Copy a prompt for your agent: replace this override with a variant or prop <${facts.instance.component}> already has`,
+      };
+}
+
 function callSiteStep(options: TraceOptions): TraceStep {
   const { facts, isHolding, route, sites } = options;
   const marks: CodeMarks = {
     change: isHolding ? "removed" : "added",
-    scope: "element",
+    // Without a line to show, the classes themselves point at the place.
+    scope:
+      sites.callSite.kind === "found" && sites.callSite.request.line === null
+        ? "file"
+        : "element",
     tokens: (facts?.instance.overrides ?? []).map(({ target }) => {
       if (target.kind === "class") {
         return target.token;
@@ -85,18 +106,11 @@ function callSiteStep(options: TraceOptions): TraceStep {
     }),
   };
   return {
-    action:
-      facts === null
-        ? null
-        : {
-            label: "Use an existing variant",
-            prompt: existingVariantPrompt(facts),
-            title: `Copy a prompt for your agent: replace this override with a variant or prop <${facts.instance.component}> already has`,
-          },
+    action: facts && callSiteAction(facts),
     body: <SiteCode marks={marks} route={route} site={sites.callSite} />,
     change: marks.change,
     icon: <CallSiteIcon />,
-    label: "Call site",
+    label: facts?.instance.kind === "element" ? "Template" : "Call site",
   };
 }
 
@@ -123,11 +137,25 @@ function componentStep(options: TraceOptions): TraceStep {
   };
 }
 
+function tokenStep(facts: OverrideFacts, isHolding: boolean): TraceStep {
+  return {
+    action: {
+      label: "Add a token for this style",
+      prompt: newTokenPrompt(facts),
+      title: `Copy a prompt for your agent: add a text token for this style and use it on the <${facts.instance.component}>`,
+    },
+    body: <p class="dt-status">Set in your theme or stylesheet.</p>,
+    change: isHolding ? "added" : "removed",
+    icon: <ComponentIcon />,
+    label: "Token",
+  };
+}
+
 function configStep(facts: OverrideFacts, route: DevRouteState): TraceStep {
   const { component } = facts.instance;
   return {
     action: {
-      label: `Allow on every ${component}`,
+      label: `Allow on every ${instanceName(facts.instance)}`,
       prompt: allowPrompt(facts),
       title: `Copy a prompt for your agent: add this entry to tiksara.config.ts so every <${component}> may keep this override`,
     },
@@ -144,7 +172,12 @@ export const CodeSection = view<TraceOptions>(
   (props) => () => {
     const { facts, isHolding, route, sites } = props;
     const options = { facts, isHolding, route, sites };
-    const steps = [callSiteStep(options), componentStep(options)];
+    const steps = [
+      callSiteStep(options),
+      facts?.instance.kind === "element"
+        ? tokenStep(facts, isHolding)
+        : componentStep(options),
+    ];
     if (facts !== null) {
       steps.push(configStep(facts, route));
     }

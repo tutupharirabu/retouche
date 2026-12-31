@@ -53,14 +53,14 @@ export const PanelBody = view<PanelBodyProps>(
   },
   (props) => () => {
     const { element, onSelect, route, selectedSite, selection, sites } = props;
-    const { config, issues } = props.layerConfig;
-    if (!config) {
+    const { issues, scan } = props.layerConfig;
+    if (!scan) {
       return <ConfigIssues issues={issues} />;
     }
     if (selection?.kind === "live") {
       return (
         <Inspector
-          components={config.components}
+          components={scan.components}
           instance={selection.instance}
           isHolding={props.isHolding}
           isOpen={props.isOpen}
@@ -80,7 +80,7 @@ export const PanelBody = view<PanelBodyProps>(
     if (element) {
       return (
         <ElementView
-          components={config.components}
+          components={scan.components}
           element={element}
           route={route}
         />
@@ -88,7 +88,6 @@ export const PanelBody = view<PanelBodyProps>(
     }
     return (
       <OverridesList
-        components={config.components}
         corners={props.corners}
         filter={props.propertyFilter}
         hoveredKey={props.hoveredKey}
@@ -96,6 +95,7 @@ export const PanelBody = view<PanelBodyProps>(
         onHover={props.onHover}
         onInspect={props.onInspect}
         onSelect={onSelect}
+        scan={scan}
         siteNumbers={props.siteNumbers}
         sites={sites}
       />

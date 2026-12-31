@@ -25,6 +25,8 @@ Detail modul ada di `structure.md`; perintah, verifikasi, dan rilis ada di `tech
 | Konsep | Di layar/dokumentasi | Di kode |
 | --- | --- | --- |
 | Komponen yang dipantau | watched component | `components` di config, `Overrides` |
+| Elemen HTML biasa yang menimpa token teksnya | plain element | `elements` di config, `ElementOverride` |
+| Class yang menetapkan font-size bersama line-height, letter-spacing, atau font-weight | text token | `carries`, `TokenGroup` |
 | Override tipografi di call site | override | `Override`, `override` |
 | Lokasi pemakaian komponen | call site | `callSite`, `site` |
 | Override yang diizinkan | allowed override | entri `allow`, `allowed` |
@@ -47,8 +49,9 @@ Identifier domain dan nama file berbahasa Inggris. Dokumentasi publik dan UI ove
 
 | Field | Aturan |
 | --- | --- |
-| `components` | Wajib, minimal satu nama. Nama yang dipakai Vue: `Heading.vue` → `Heading`; di Nuxt subfolder membawa folder (`components/ui/Heading.vue` → `UiHeading`) |
-| `allow` | Array opsional. Tiap entri wajib punya minimal satu dari `classes`, `properties`, atau `corners: true`. `component` opsional; tanpa itu entri berlaku untuk semua komponen yang dipantau |
+| `components` | Wajib minimal satu nama, kecuali `elements: true`. Nama yang dipakai Vue: `Heading.vue` → `Heading`; di Nuxt subfolder membawa folder (`components/ui/Heading.vue` → `UiHeading`) |
+| `elements` | Opsional, bawaan mati. `true` memeriksa elemen HTML di template yang class atau inline style-nya mengganti `line-height`, `letter-spacing`, atau `font-weight` milik token teks di elemen itu, dari CSS apa pun (Tailwind, CSS Modules, scoped, CSS biasa). Nilai yang sama dengan token tetap dilaporkan |
+| `allow` | Array opsional. Tiap entri wajib punya minimal satu dari `classes`, `properties`, atau `corners: true`. `component` opsional; tanpa itu entri berlaku untuk semua komponen yang dipantau dan elemen biasa. Untuk elemen biasa, `component` berisi nama tag (`"p"`) |
 | `allow.*.classes` | Glob nama class, varian Tailwind diabaikan |
 | `allow.*.properties` | Salah satu dari `WATCHED_GROUPS`: `font-size`, `font-weight`, `font-family`, `line-height`, `letter-spacing`, `font-style`, `text-transform`, `text-decoration`, `font-variant-numeric`, `font-smoothing`, `text-color` |
 | `allow.*.corners` | `true` mempertahankan nested corner untuk komponen itu (atau semua bila tanpa `component`) |

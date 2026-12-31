@@ -1,14 +1,18 @@
-import type { PropertyChange } from "../../rules/class-diff";
+import { type PropertyChange, widthsText } from "../../rules/class-diff";
 import { parseClassToken } from "../../rules/class-token";
 import type { OverrideInstance } from "../overrides/scan-overrides";
-import type { ComputedReading } from "../overrides/strip/strip-override";
+import {
+  type ComputedReading,
+  type OverrideMeasurement,
+  readingOf,
+} from "../overrides/strip/strip-override";
 import type { SourceRequest } from "../route/dev-route";
 
 export interface OverrideFacts {
   callSite: SourceRequest | null;
   changes: PropertyChange[];
   instance: OverrideInstance;
-  readings: ComputedReading[];
+  measurement: OverrideMeasurement | null;
 }
 
 export function locationOf(callSite: SourceRequest | null): string {
@@ -25,31 +29,32 @@ function codeList(tokens: string[]): string {
 
 function changeLine(
   change: PropertyChange,
-  reading: ComputedReading | undefined
+  measured: Pick<ComputedReading, "after" | "before"> | null
 ): string {
   const replaced =
     change.removed.length > 0
       ? `replaces ${codeList(change.removed)}`
       : "overrides the value the component inherits";
-  const measured = change.appliesAtRest ? reading : undefined;
   const isMeasured =
-    measured !== undefined &&
-    measured.before !== null &&
-    measured.before !== "";
+    measured !== null && measured.before !== null && measured.before !== "";
   const values = isMeasured ? ` (${measured.before} → ${measured.after})` : "";
-  return `- ${change.group}: ${codeList(change.added)} ${replaced}${values}.`;
+  const widths = widthsText(change);
+  const place = widths === null ? "" : `, ${widths}`;
+  return `- ${change.group}: ${codeList(change.added)} ${replaced}${values}${place}.`;
 }
 
 function factLines(facts: OverrideFacts): string[] {
+  const { component, kind } = facts.instance;
+  const found =
+    kind === "element"
+      ? "an override of a text token, a class that sets a font size and more,"
+      : "a call-site typography override";
   return [
-    `Tiksara found a call-site typography override on <${facts.instance.component}>${locationOf(facts.callSite)}.`,
+    `Tiksara found ${found} on <${component}>${locationOf(facts.callSite)}.`,
     "",
     "Overridden properties:",
     ...facts.changes.map((change) =>
-      changeLine(
-        change,
-        facts.readings.find(({ group }) => group === change.group)
-      )
+      changeLine(change, readingOf(change, facts.measurement))
     ),
   ];
 }
@@ -87,9 +92,12 @@ export function allowEntryOf(instance: OverrideInstance): string {
 
 function allowScope(instance: OverrideInstance): string {
   const properties = propertiesBeyondClasses(instance);
-  const scope = `The entry applies to every <${instance.component}>, not only this call site.`;
+  const isElement = instance.kind === "element";
+  const place = isElement ? "one" : "call site";
+  const ways = isElement ? "class or style" : "class, style or prop";
+  const scope = `The entry applies to every <${instance.component}>, not only this ${place}.`;
   return properties.length > 0
-    ? `${scope} Its \`properties\` let through every ${properties.join(", ")} override on <${instance.component}>, by class, style or prop.`
+    ? `${scope} Its \`properties\` let through every ${properties.join(", ")} override on <${instance.component}>, by ${ways}.`
     : scope;
 }
 
@@ -111,7 +119,24 @@ export function newVariantPrompt(facts: OverrideFacts): string {
   ].join("\n");
 }
 
+export function existingTokenPrompt(facts: OverrideFacts): string {
+  return [
+    ...factLines(facts),
+    "",
+    "This override is not wanted. Remove the overriding classes or styles listed above from the tag. If another text token already has these values, use that token instead. If none does, keep the current token and say which one comes closest. Leave the theme, the stylesheets and tiksara.config.ts unchanged.",
+  ].join("\n");
+}
+
+export function newTokenPrompt(facts: OverrideFacts): string {
+  return [
+    ...factLines(facts),
+    "",
+    "No text token has this design yet. Add one where the project defines its other text tokens, such as the Tailwind theme or a stylesheet, the same way they are written, named for its role rather than its values: the font size of the token used now, with the overriding values. Then use it on the tag in place of that token and the overriding classes or styles. Leave tiksara.config.ts unchanged.",
+  ].join("\n");
+}
+
 export function allowPrompt(facts: OverrideFacts): string {
+  const written = facts.instance.kind === "element" ? "tag" : "call site";
   return [
     ...factLines(facts),
     "",
@@ -119,6 +144,6 @@ export function allowPrompt(facts: OverrideFacts): string {
     "",
     allowEntryOf(facts.instance),
     "",
-    `${allowScope(facts.instance)} Leave the call site unchanged.`,
+    `${allowScope(facts.instance)} Leave the ${written} unchanged.`,
   ].join("\n");
 }

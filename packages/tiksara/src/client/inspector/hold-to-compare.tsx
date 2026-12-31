@@ -87,7 +87,11 @@ export const HoldToCompare = view<HoldToCompareProps>(
           }
         }}
         onPointerup={end}
-        title="Shows the component without this call site's overrides while held"
+        title={
+          props.instance.kind === "element"
+            ? "Shows the text token's own values while held"
+            : "Shows the component without this call site's overrides while held"
+        }
         type="button"
       >
         <span>Hold to compare</span>

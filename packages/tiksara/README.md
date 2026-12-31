@@ -112,11 +112,12 @@ export default defineConfig({
 });
 ```
 
-`components` lists the design-system components to watch, by the name Vue gives them: `Heading.vue` is `Heading`. In Nuxt, a component in a subfolder carries its folder, as in a template: `components/ui/Heading.vue` is `UiHeading`. `allow` lists the overrides you want to keep; the inspector writes these entries for you. Every field, and the dev server's options, are in [docs/configuration.md](https://github.com/tutupharirabu/tiksara/blob/main/docs/configuration.md).
+`components` lists the design-system components to watch, by the name Vue gives them: `Heading.vue` is `Heading`. In Nuxt, a component in a subfolder carries its folder, as in a template: `components/ui/Heading.vue` is `UiHeading`. `allow` lists the overrides you want to keep; the inspector writes these entries for you. When templates write text classes straight on HTML elements, add `elements: true`; `components` is then optional. Every field, and the dev server's options, are in [docs/configuration.md](https://github.com/tutupharirabu/tiksara/blob/main/docs/configuration.md).
 
 ## What it does
 
 - **Typography overrides.** Font size, line height, weight, family, tracking, case, decoration, figures and text color, set by Tailwind classes, CSS Modules, plain CSS, inline `style`, or props the config names. `mt-4` and `w-full` stay silent.
+- **Plain elements.** With `elements: true`, `<p class="text-title leading-[1.2]">` is flagged too: a class or style that replaces the line height, letter spacing or weight its text token carries. Tailwind, CSS Modules, scoped styles and plain CSS all work.
 - **Nested corners.** A button in a card's corner whose radius isn't the card's radius minus the gap between them gets flagged, with the radius that would fit.
 - **Measured diffs.** `text-5xl 48px → text-6xl 60px`, read from the browser, even when `tailwind-merge` already dropped the component's own class. Hold to compare previews the page without the override.
 - **Code trace.** From the call site to the component's template, with a prompt for your agent at each step: use an existing variant, add one, or allow the override.
@@ -124,7 +125,7 @@ export default defineConfig({
 - **Voice sessions (experimental).** Talk while pointing at the page, and an agent turns it into feedback cards with annotated screenshots. Nothing listens until you press Start recording, and `mountTiksara({ config, voice: false })` takes it off the bar.
 - **Dev only.** In development the overlay shows on `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`; on any other dev hostname, pass `anyHost`: `mountTiksara({ config, anyHost: true })`.
 
-Tiksara reports and doesn't judge. Every override on a listed component is shown the same way; you decide whether it's wanted.
+Tiksara reports and doesn't judge. Every override is shown the same way; you decide whether it's wanted.
 
 What it can't do yet is in [Limits](https://github.com/tutupharirabu/tiksara/blob/main/docs/how-it-works.md#limits).
 

@@ -17,7 +17,14 @@ import {
 import type { PropFinding, PropTarget } from "./props/style-object";
 import { isCustomProperty, propertyGroupsOf } from "./style-groups";
 
-export type OverrideTarget = { kind: "class"; token: string } | PropTarget;
+export interface ClassTarget {
+  /** The class it is a variation of, which takes its place: `text-lg` for `text-lg/7`. */
+  base?: string;
+  kind: "class";
+  token: string;
+}
+
+export type OverrideTarget = ClassTarget | PropTarget;
 export interface Override {
   groups: WatchedGroup[];
   label: string;
@@ -41,6 +48,7 @@ interface CompiledAllow {
 export interface CompiledConfig {
   allow: CompiledAllow[];
   componentNames: readonly string[];
+  elements: boolean;
   props: CompiledProps;
 }
 
@@ -59,6 +67,8 @@ interface ClassedCallSite {
 interface Candidate extends Override {
   utility: string | null;
 }
+
+type Allowable = Pick<Candidate, "groups" | "utility">;
 
 interface KnownClasses {
   found: Map<string, Override[]>;
@@ -119,9 +129,10 @@ export function compileConfig(config: TiksaraConfig): CompiledConfig {
   return {
     allow,
     componentNames: [
-      ...config.components,
+      ...(config.components ?? []),
       ...allow.flatMap(({ component }) => component ?? []),
     ],
+    elements: config.elements ?? false,
     props: compiledProps(config),
   };
 }
@@ -169,7 +180,7 @@ export function allowsCorners(
 function allows(
   entry: CompiledAllow,
   component: string,
-  { groups, utility }: Candidate
+  { groups, utility }: Allowable
 ): boolean {
   if (entry.component !== null && entry.component !== component) {
     return false;
@@ -181,6 +192,14 @@ function allows(
   );
 }
 
+export function isAllowed(
+  config: CompiledConfig,
+  component: string,
+  candidate: Allowable
+): boolean {
+  return config.allow.some((entry) => allows(entry, component, candidate));
+}
+
 function overridesOf(
   config: CompiledConfig,
   component: string,
@@ -189,8 +208,7 @@ function overridesOf(
   return candidates
     .filter(
       (candidate) =>
-        candidate.groups.length > 0 &&
-        !config.allow.some((entry) => allows(entry, component, candidate))
+        candidate.groups.length > 0 && !isAllowed(config, component, candidate)
     )
     .map(({ groups, label, target }) => ({ groups, label, target }));
 }
@@ -247,7 +265,7 @@ function withoutUtility(finding: PropFinding): Candidate {
   return { ...finding, utility: null };
 }
 
-function styleGroups(
+export function styleGroups(
   property: string,
   { customProperties }: SheetGroups
 ): WatchedGroup[] {

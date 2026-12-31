@@ -15,10 +15,19 @@ export default defineConfig({
 });
 ```
 
+An app that writes its text classes straight on HTML elements, without design-system components, needs one line:
+
+```ts
+export default defineConfig({ elements: true });
+```
+
+`components` and `elements` work together too.
+
 | Field | Purpose |
 | --- | --- |
-| `components` | Names of the design-system components to watch: the ones that style their own text, and the ones that render those with classes of their own, so what they render is trusted as composition. `Heading.vue` is `Heading`; in Nuxt, `components/ui/Heading.vue` is `UiHeading` |
-| `allow` | Overrides that are wanted. Each entry takes `classes` (globs on the class name, variants ignored), `properties`, `corners`, or a mix, and an optional `component`; without one it applies to every watched component. An override is let through when it matches either list, so `properties` covers classes, inline styles and props alike |
+| `components` | Names of the design-system components to watch: the ones that style their own text, and the ones that render those with classes of their own, so what they render is trusted as composition. `Heading.vue` is `Heading`; in Nuxt, `components/ui/Heading.vue` is `UiHeading`. Optional once `elements` is `true` |
+| `elements` | `true` also checks plain HTML elements: a `class` or inline `style` that replaces the line height, letter spacing or weight the element's own text token carries, such as `<p class="text-title leading-[1.2]">`. Off by default. Tailwind, CSS Modules, `<style scoped>` and plain CSS all work, and the tokens need no listing: they are read from the page's stylesheets, as described in [Plain elements](how-it-works.md#plain-elements) |
+| `allow` | Overrides that are wanted. Each entry takes `classes` (globs on the class name, variants ignored), `properties`, `corners`, or a mix, and an optional `component`; without one it applies to every watched component and plain element. For a plain element, `component` is its tag: `{ component: "p", classes: ["leading-[1.2]"] }`. An override is let through when it matches either list, so `properties` covers classes, inline styles and props alike |
 | `allow.*.corners` | `true` keeps the nested corners of the entry's `component` as they are; without a `component`, every nested corner on the page |
 | `allow.*.properties` | `font-size`, `font-weight`, `font-family`, `line-height`, `letter-spacing`, `font-style`, `text-transform`, `text-decoration`, `font-variant-numeric`, `font-smoothing`, `text-color` |
 | `props` | Props besides `class` and `style` that call sites set type through, in camelCase: `textSize` covers `text-size` in a template. Each maps to the property it sets (`textSize: "font-size"`), to several (`textStyle: ["font-size", "line-height"]`), to `"style"` for a style object read like inline `style`, along with its selectors, media queries and arrays, or to `"condition"` for a style object that applies under the condition the prop is named after (`_hover: "condition"`). A `*` in a name matches any run of characters; a prop named exactly wins over a pattern, and a longer pattern over a shorter one. A prop counts as set unless it is `undefined`, `null`, `false` or empty. Leave out props that pick a variant, such as `size`: those are the component's API |

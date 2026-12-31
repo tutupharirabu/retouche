@@ -16,12 +16,17 @@ function anyState(_token: string, offset: number, selector: string): string {
   return STARTS_COMPOUND.test(selector.slice(0, offset)) ? "*" : "";
 }
 
+/** The selector as if every state it asks for held. */
+export function withoutStates(selector: string): string {
+  return selector.replaceAll(STATE, anyState);
+}
+
 function addRule(into: IndexedSheet, rule: StyleRule): void {
-  const selector = rule.selector.replaceAll(STATE, anyState);
+  const selector = withoutStates(rule.selector);
   if (selector === rule.selector || rule.style.length === 0) {
     return;
   }
-  const stated = { selector, style: rule.style };
+  const stated = { ...rule, selector };
   const classes = selector.includes(",") ? [] : subjectClasses(selector);
   if (classes.length === 0) {
     into.unkeyed.push(stated);
